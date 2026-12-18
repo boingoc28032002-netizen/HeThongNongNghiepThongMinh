@@ -16,4 +16,6 @@
  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M9 20v-7M14 20V8M19 20v-5"/></symbol>
  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2.2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></symbol>
  <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+ <symbol id="i-valve" viewBox="0 0 24 24"><path d="M2 16h5M17 16h5"/><path d="M7 11l5 5-5 5zM17 11l-5 5 5 5z"/><path d="M12 16V6M8 6h8"/></symbol>
+ <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2.5 8c2.2-2.4 4.6 2.4 6.8 0s4.6 2.4 6.8 0 3.4-1.2 5.4 0"/><path d="M2.5 13c2.2-2.4 4.6 2.4 6.8 0s4.6 2.4 6.8 0 3.4-1.2 5.4 0"/><path d="M2.5 18c2.2-2.4 4.6 2.4 6.8 0s4.6 2.4 6.8 0 3.4-1.2 5.4 0"/></symbol>
 </svg>

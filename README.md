@@ -13,7 +13,9 @@ Phần cứng được mô phỏng trong Proteus (Raspberry Pi 5), dữ liệu �
 - Ghi dữ liệu vào SQLite, gửi dữ liệu và sự kiện qua MQTT
 - Dashboard: KPI, biểu đồ, thống kê theo vùng, nhật ký sự kiện
 - Đăng nhập / đăng ký tài khoản (`dashboard/login.html`); tài khoản lưu trên máy chủ, dashboard chỉ mở được sau khi đăng nhập
-- Điều khiển từ dashboard: tự động / thủ công, mở đóng van từng vùng, đổi ngưỡng, dừng khẩn cấp
+- Bảng loại cây (trang Cấu hình): mỗi loại cây có ngưỡng bắt đầu / dừng và thời gian tưới tối đa riêng; thêm, sửa, xóa loại cây; chọn loại cây cho từng vùng ngay trên thẻ vùng, thiết bị tưới đúng theo bảng. Vùng chưa chọn loại cây dùng ngưỡng chung 40/60
+- Điều khiển từ dashboard: tự động / thủ công, mở đóng van từng vùng, bật tắt máy bơm, đổi ngưỡng, dừng khẩn cấp
+- Chế độ thủ công ép đúng thứ tự an toàn: mở van → bật bơm; tắt bơm → đóng van. Thao tác sai bị chặn kèm cảnh báo, có hướng dẫn từng bước trên dashboard
 - Failsafe: ở chế độ thủ công mà mất MQTT quá 60 s thì thiết bị tự về chế độ tự động
 
 ## Sơ đồ hệ thống
@@ -34,8 +36,9 @@ simulation/          Project Proteus (.pdsprj)
 server/              Máy chủ Python (chỉ dùng thư viện chuẩn): phục vụ dashboard + API tài khoản
   server.py          chạy dashboard, /api/register, /api/login, /api/logout, /api/me
   accounts.py        SQLite: tài khoản, băm mật khẩu, phiên đăng nhập, giới hạn thử sai
+  (API /api/plants    đọc/ghi bảng loại cây vào data/plants.json, chỉ khi đã đăng nhập)
   manage.py          quản trị tài khoản: list / add / passwd / delete
-data/                accounts.db (tự tạo khi chạy máy chủ, không đưa lên git)
+data/                accounts.db, plants.json (tự tạo khi chạy máy chủ; accounts.db không đưa lên git)
 dashboard/           Giao diện web (HTML + CSS + JavaScript ES modules)
   index.html         dashboard (yêu cầu đăng nhập)
   login.html         trang đăng nhập / đăng ký

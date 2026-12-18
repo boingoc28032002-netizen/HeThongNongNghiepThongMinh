@@ -11,5 +11,10 @@ export function renderHeader(){
   $("tRun").textContent=S.run===null?"Chưa có lần chạy":("Lần chạy "+S.run+(S.r?" · t = "+S.r.t+" s":""));
   document.body.classList.toggle("stale",!bOk||!dOn);
   if(!bOk)$("banner").textContent="Chưa nối được broker. Kiểm tra Mosquitto đang chạy và đã mở cổng WebSockets 9001.";
-  else if(!dOn)$("banner").textContent=S.r?("Thiết bị đang offline. Số liệu hiển thị là bản tin cuối cùng (lần chạy "+S.r.run+", t = "+S.r.t+" s)."):"Thiết bị đang offline và chưa có số liệu.";
+  if(!bOk && UI.httpReading){
+    const p=UI.httpReading;
+    $("tRun").textContent="Lịch sử HTTP · Lần chạy "+p.run+" · t = "+Math.floor(p.sim_t)+" s";
+    $("banner").textContent="Mất MQTT. "+(UI.httpHistoryError?"HTTP lỗi, giữ lịch sử cuối.":"Nhật ký và biểu đồ lấy dữ liệu đã đồng bộ qua HTTP.")+" Điều khiển và số liệu trực tiếp MQTT không khả dụng.";
+  }
+  else if(bOk&&!dOn)$("banner").textContent=S.r?("Thiết bị đang offline. Số liệu hiển thị là bản tin cuối cùng (lần chạy "+S.r.run+", t = "+S.r.t+" s)."):"Thiết bị đang offline và chưa có số liệu.";
 }

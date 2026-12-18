@@ -35,6 +35,8 @@ export function addEvent(e){
   if(S.run===null||e.run>S.run)setS(fresh(e.run));
   if(e.run!==S.run)return;
   const p=parseEvent(e);
+  { const key=JSON.stringify(p); if(S.events.slice(-100).some(x=>JSON.stringify(x)===key))return; }   // ban tin gui bu/gui lai bi trung thi bo qua
+  if(p.reject&&Date.now()-UI.lastSent<20000){UI.reject=p.reject;UI.pend={};}   // chi bao khi lenh vua gui tu trinh duyet nay
   S.events.push(p);if(S.events.length>300)S.events.shift();
   if(!S.opens)S.opens={};
   if(!S.zst)S.zst={};

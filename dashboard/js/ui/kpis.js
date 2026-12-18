@@ -1,7 +1,7 @@
 // Cac the KPI ben trai: do am, muc nuoc, anh sang, nhiet do, bom, hoat dong
 import {$} from "../utils/dom.js";
 import {S, UI} from "../state/store.js";
-import {zoneSt, totalDur} from "../state/selectors.js";
+import {zoneSt, pumpDur} from "../state/selectors.js";
 import {f1, fmtDur} from "../utils/format.js";
 import {STNAME} from "../constants.js";
 
@@ -35,10 +35,11 @@ export function renderKpis(r,TH){
     $("kTempMin").textContent=S.tmp.min===null?"-":f1(S.tmp.min);$("kTempMax").textContent=S.tmp.max===null?"-":f1(S.tmp.max);
     $("kTempL").textContent=tempLabel(r,TH);
     $("kPump").textContent=r.pump?"ON":"OFF";$("kPump").classList.toggle("on",!!r.pump);
-    $("kPumpL").textContent=(function(){const rz=[0,1,2].filter(k=>zoneSt(k)==="RUNNING").map(k=>k+1);return r.pump&&rz.length?("Đang tưới Vùng "+rz.join(", ")):(STNAME[r.state]||r.state);})();
+    $("kPumpL").textContent=(function(){const rz=[0,1,2].filter(k=>zoneSt(k)==="RUNNING").map(k=>k+1);return r.pump&&rz.length?("Đang tưới Vùng "+rz.join(", ")):((r.mode==="manual"&&!r.pump&&r.valves.some(Boolean))?"Van đang mở, bơm tắt":(STNAME[r.state]||r.state));})();
   }
-  $("kCnt").textContent=S.sessions.length;$("kDur").textContent=fmtDur(totalDur());
+  $("kCnt").textContent=S.sessions.length;$("kDur").textContent=fmtDur(pumpDur());
   const obs=(S.prevT!==null&&S.t0!==null)?S.prevT-S.t0:0;
-  $("kDuty").textContent=obs>0?Math.min(100,totalDur()/obs*100).toFixed(1)+"%":"-";
+  $("kDuty").textContent=obs>0?Math.min(100,pumpDur()/obs*100).toFixed(1)+"%":"-";
   $("kDrops").textContent=UI.drops;$("kWlow").textContent=S.waterLow;
+  ["kSoilL","kTempL","kLightL","kWaterL"].forEach(id=>{const e=$(id);if(e)e.title=e.textContent;});   // dong chu ngan 1 dong: re-hover xem day du
 }

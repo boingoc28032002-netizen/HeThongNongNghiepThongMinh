@@ -1,7 +1,7 @@
 // Trang thai giao dien (UI) va du lieu thong ke (S), luu vao localStorage
 import {STORAGE_KEY} from "../config.js";
 
-export const UI={broker:"connecting",device:null,drops:0,zone:"all",range:"60",chart:"soil",bar:"count",donut:"zone",ev:"all"};
+export const UI={broker:"connecting",device:null,drops:0,zone:"all",range:"60",chart:"soil",bar:"count",donut:"zone",ev:"all",pend:{},pumpRan:false,lastSent:0,reject:null};
 export let S=null;
 export function setS(v){S=v;}   // S bi gan lai khi bat dau lan chay moi
 export function fresh(run){return {run:run,r:null,hist:[],events:[],sessions:[],open:null,zoneCnt:[0,0,0],zoneDur:[0,0,0],

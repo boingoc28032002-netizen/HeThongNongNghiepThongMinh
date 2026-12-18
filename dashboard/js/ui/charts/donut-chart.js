@@ -10,7 +10,7 @@ export function renderDonut(){
   if(UI.donut==="zone"){
     $("donutTitle").textContent="Tỉ trọng thời gian bơm theo vùng";
     segs=[0,1,2].map(z=>({label:"Vùng "+(z+1),val:curDur(z),col:ZCOL[z]}));
-    centerTop=fmtDur(totalDur());centerSub="tổng bơm";
+    centerTop=fmtDur(totalDur());centerSub="tổng các vùng";
   }else{
     $("donutTitle").textContent="Tỉ trọng thời gian theo trạng thái";
     segs=["IDLE","OPENING","RUNNING","CLOSING"].map(k=>({label:STNAME[k],val:S.stateTime[k],col:STCOL[k]}));

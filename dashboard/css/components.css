@@ -102,3 +102,152 @@ td.n{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
 .ctl label{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
 .ctl input[type=number]{width:76px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;color:var(--ink)}
 #ctlMsg{font-size:12.5px}#ctlMsg:not(:empty){margin-top:10px}
+
+/* ---------- Quy trinh tuoi thu cong (van + bom) ---------- */
+.manual{padding:16px 20px}
+.man-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.manual h2.t{margin:0 0 2px}
+#manNext{font-size:13.5px;font-weight:500;margin-top:4px;line-height:1.4}
+.man-body{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:14px}
+.steps{list-style:none;margin:0;padding:0;display:flex;gap:8px;flex:1 1 460px;min-width:0}
+.steps li{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#f8fafd;color:var(--muted);font-weight:600;font-size:13px}
+.steps li b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#e5e9ef;color:#6b7788;font-size:13px;flex:none}
+.steps li small{display:block;font-weight:500;font-size:11px;color:var(--muted);margin-top:1px}
+.steps li.done{color:var(--ink)}.steps li.done b{background:var(--green);color:#fff}
+.steps li.cur{background:#e6f0ff;border-color:var(--blue);color:var(--ink)}.steps li.cur b{background:var(--blue);color:#fff}
+.manual.off .steps{opacity:.5}
+.pumpctl{display:flex;align-items:center;gap:12px;background:#f4f8fd;border-radius:12px;padding:10px 14px}
+.pumpctl .pb-t b{display:block;font-size:14px;font-weight:600}
+.pumpctl .pb-t small{font-size:12px;color:var(--muted)}
+.btn.go{background:var(--green);border-color:var(--green);color:#fff;min-width:112px}
+.btn.go:hover:not(:disabled){background:#18a05f}
+.btn.halt{background:#fff;border:2px solid var(--red);color:var(--red);min-width:112px}
+.btn.halt:hover:not(:disabled){background:#fff3f3}
+/* "khoa mem": nut nhin mo nhung van bam duoc de hien canh bao giai thich */
+.btn.locked{opacity:.5;cursor:not-allowed}
+.btn.locked:hover{background:#fff}.btn.go.locked:hover{background:var(--green)}.btn.on.locked:hover{background:var(--blue)}.btn.halt.locked:hover{background:#fff}
+.pulse,#zones[data-hint="open"] .zsw:not(.on):not(.locked),#zones[data-hint="close"] .zsw.on:not(.locked){animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(47,125,240,.55)}70%{box-shadow:0 0 0 9px rgba(47,125,240,0)}100%{box-shadow:0 0 0 0 rgba(47,125,240,0)}}
+@media(prefers-reduced-motion:reduce){.pulse,#zones .zsw{animation:none!important}}
+.guide{margin-top:14px;padding:14px 16px;background:#f8fafd;border:1px solid var(--line);border-radius:12px;font-size:13px;line-height:1.5}
+.guide[hidden]{display:none}
+.guide .gcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.guide ul{margin:6px 0 0;padding-left:18px;color:#34425a}.guide li+li{margin-top:3px}
+@media(max-width:1200px){.steps{flex-wrap:wrap}.steps li{flex:1 1 45%}}
+
+/* thong bao canh bao noi tren cung */
+.toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:60;max-width:min(580px,calc(100vw - 32px));display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:12px;background:#fff;border:1px solid #f5c2c4;border-left:6px solid var(--red);box-shadow:0 10px 30px rgba(15,39,66,.22);font-size:13px;line-height:1.5}
+.toast[hidden]{display:none}
+.toast b{display:block;font-size:14px;margin-bottom:2px;color:#b42328}
+.toast.warn b::before{content:"\26A0  "}
+.toast.ok{border-color:#bfe8d2;border-left-color:var(--green)}.toast.ok b{color:#139058}
+.toast button{margin-left:auto;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);padding:0 2px}
+
+/* ---------- Loai cay: danh sach chon tren the vung + bang nhap lieu ---------- */
+.zplant{display:flex;align-items:center;gap:10px;margin:-6px 0 6px}
+.zplant label{font-size:12.5px;color:var(--muted);font-weight:500;flex:none}
+.zplant select{flex:1;min-width:0;padding:7px 28px 7px 10px;font-size:13px;font-weight:600}
+.zsync{font-size:11.5px;line-height:1.35;color:var(--muted);min-height:2.7em;margin-bottom:10px}
+.zsync.ok{color:#139058}.zsync.warn{color:#b9770a}.zsync.bad{color:#c83237;font-weight:600}
+.thr-t{flex:1 1 100%;margin:0 0 -6px}
+.plants{padding:18px 22px}
+.pl-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.plants h2.t{margin:0 0 2px}.plants .hint{max-width:62ch;line-height:1.45}
+.pl-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.plwrap{overflow:auto;max-height:min(60vh,520px)}
+.pltbl th{position:sticky;top:0;z-index:2;background:#fff;box-shadow:0 1px 0 var(--line)}
+.pltbl input{padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;color:var(--ink);background:#fff}
+.pltbl input.pn{width:100%;min-width:150px}.pltbl input[type=number]{width:96px}
+.pltbl input:focus-visible,.pltbl .btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.pltbl td{vertical-align:middle}.pltbl td.pu{font-size:12.5px;color:var(--ink);white-space:nowrap}
+.btn.xs{padding:6px 12px;font-size:12px;color:var(--red)}
+#plantMsg{font-size:12.5px;min-height:1.4em;margin-top:10px}
+.pl-note{margin:10px 0 0;padding-left:18px;font-size:12.5px;line-height:1.5;color:#4a5a73}.pl-note li+li{margin-top:3px}
+.tag[hidden]{display:none}
+
+/* ---------- Giai doan 3: Tong quan, Tong quan khu vuc, Thiet bi, Ket noi ---------- */
+.chip.alarm{background:#ffe8e8!important;color:#c83237!important}
+.lnk{color:var(--blue);text-decoration:none;font-weight:500}.lnk:hover{text-decoration:underline}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:#f0f3f8;padding:1px 6px;border-radius:6px;word-break:break-all}
+#ctlMsg:not(:empty){margin:0;padding:9px 14px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+
+/* hang trang thai tren Tong quan */
+.ov-status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.ovc{display:flex;align-items:center;gap:14px;padding:14px 18px}
+.ovc-t{flex:1;min-width:0}
+.ovc-t small{display:block;color:var(--muted);font-size:12px;margin-bottom:1px}
+.ovc-t b{display:block;font-size:17px;font-weight:700}
+.ovc-t .hint{display:block;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.ov-grid h2.t{margin-bottom:4px}
+.ov-grid>.card>.hint{margin-bottom:8px}
+
+/* tinh trang 3 vung */
+.ovz{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #f0f3f8}
+.ovz:first-of-type{border-top:0}
+.ovz.active .ovz-t b{color:var(--blue)}
+.ovz-t{flex:1;min-width:0}.ovz-t b{display:block;font-size:14px}.ovz-t small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovz-v{display:flex;align-items:baseline;gap:2px;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.ovz-v small{font-size:12px;color:var(--muted);font-weight:600}
+.ovz:has(.plant.na) .chip{background:#eef1f5;color:#7b8798}
+.ovz:has(.plant.dry) .chip{background:#fff1d9;color:#c77a08}
+
+/* danh sach canh bao */
+.alist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.al{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.4;background:#f6f8fc}
+.al i{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:#9aa5b4}
+.al.bad{background:#fff0f0}.al.bad i{background:var(--red)}
+.al.warn{background:#fff7ea}.al.warn i{background:var(--amber)}
+.al.ok{background:#eefaf3}.al.ok i{background:var(--green)}
+.al.info i{background:var(--blue)}
+.ov-ev{max-height:none!important;overflow:hidden}
+.ov-ev td{padding:8px 10px}
+
+/* cap ten - gia tri */
+.kv{margin:0 0 4px;padding:0}
+.kv>div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid #f0f3f8;font-size:13px}
+.kv>div:first-child{border-top:0}
+.kv dt{color:var(--muted);flex:none}
+.kv dd{margin:0;font-weight:600;text-align:right;min-width:0;overflow-wrap:anywhere}
+.cfg-note{margin-top:12px;line-height:1.5}
+.zone .kv{margin-bottom:10px}
+.zone .znote{margin-bottom:0}
+
+/* bang thiet bi */
+.devwrap{max-height:none}
+.devtbl td{padding:9px 10px;vertical-align:middle}
+.devtbl td.n{font-weight:600;color:var(--ink)}
+.devtbl tr.grp td{background:#f4f7fb;color:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:6px 10px}
+.devtbl .tag{margin-left:0}
+
+/* thong ke van hanh, bieu do, nhat ky */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start}
+.chartcard{max-width:940px}
+.log-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.log-h .tabs{margin-bottom:10px}
+
+@media(max-width:1200px){.ov-status{grid-template-columns:1fr}.ov-grid{grid-template-columns:1fr}}
+
+
+/* ---------- Sua giao dien sau giai doan 3: gon, 1 dong, han che cuon ---------- */
+#ctlMsg:empty{display:none}
+/* the KPI: tieu de 1 dong, dong mo ta va dong thap nhat/cao nhat chu nho vua 1 dong */
+.kpi .head span.tt{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.kpi .lbl{font-size:11.5px;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.kpi .two small{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .two b{font-size:13.5px}
+.kpi .two div{min-width:0}
+.kpi .two div+div{padding-left:10px}
+/* hang trang thai Tong quan: khong con dong phu */
+.ovc{padding:12px 18px}
+/* thong tin nguong 1 dong tren the Tong quan khu vuc */
+#sec-zov .kv dd{white-space:nowrap}
+#sec-zov .kv dt{white-space:nowrap}
+/* khung Quy trinh tuoi thu cong: nut Huong dan o goc tren ben phai, dong huong dan chi hien khi co noi dung */
+.man-top{flex-wrap:nowrap}
+.man-top>div{flex:1;min-width:0}
+.man-top .btn{flex:none;margin-left:auto}
+#manNext:empty{display:none}
+.zsync{min-height:1.4em}
+.zsync.ok{white-space:nowrap}
+.zone .znote{min-height:1.4em}

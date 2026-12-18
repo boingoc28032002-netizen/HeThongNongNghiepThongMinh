@@ -10,7 +10,10 @@ Tai khoan luu trong data/accounts.db tren may chu, dung chung cho moi trinh duye
 import argparse
 import json
 import os
+import re
 import sys
+import tempfile
+import threading
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -19,11 +22,97 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import accounts  # noqa: E402
+import sync_store
+import history_api
+import sync_status
+import hmac
+import sqlite3
 
 DASH_DIR = Path(__file__).resolve().parent.parent / "dashboard"
 COOKIE = "irrigation_sid"
-MAX_BODY = 4096
+MAX_BODY = 16384
 CFG = {"allow_register": True, "secure_cookie": False}
+
+# ---------- Bang loai cay (Buoc 2): luu trong data/plants.json, dung chung moi trinh duyet ----------
+PLANTS_MAX = 30
+MAX_RUN_MIN = 120        # tran an toan thoi gian tuoi cua 1 loai cay (phut); phai khop zone_run_cap_s / 60 trong firmware/main.py
+PLANTS_LOCK = threading.Lock()
+PLANTS_DEFAULT = {"plants": [{"id": "bap", "name": "Bắp", "start": 35, "stop": 50, "min": 5}],
+                  "zones": [None, None, None]}
+
+
+def plants_path():
+    return accounts.DB_PATH.parent / "plants.json"
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v
+
+
+def validate_plants(d):
+    """Tra ve (du_lieu_sach, None) hoac (None, thong_bao_loi)."""
+    plants, zones = d.get("plants"), d.get("zones")
+    if not isinstance(plants, list) or not isinstance(zones, list) or len(zones) != 3:
+        return None, "Dữ liệu bảng cây không hợp lệ"
+    if len(plants) > PLANTS_MAX:
+        return None, "Tối đa %d loại cây" % PLANTS_MAX
+    out, ids, names = [], set(), set()
+    for p in plants:
+        if not isinstance(p, dict):
+            return None, "Dữ liệu bảng cây không hợp lệ"
+        pid, name = p.get("id"), p.get("name")
+        if not isinstance(pid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", pid) or pid in ids:
+            return None, "Mã loại cây không hợp lệ"
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 40:
+            return None, "Tên loại cây phải có 1-40 ký tự"
+        name = " ".join(name.split())
+        if name.lower() in names:
+            return None, "Tên loại cây bị trùng: " + name
+        a, b, m = p.get("start"), p.get("stop"), p.get("min")
+        if not (_num(a) and _num(b) and _num(m)):
+            return None, "%s: ngưỡng và thời gian phải là số" % name
+        if not (0 <= a < b <= 100 and b - a >= 10):
+            return None, "%s: cần 0 ≤ bắt đầu < dừng ≤ 100 và cách nhau ít nhất 10" % name
+        if not (0.5 <= m <= MAX_RUN_MIN):
+            return None, "%s: thời gian tưới từ 0,5 đến %d phút" % (name, MAX_RUN_MIN)
+        ids.add(pid)
+        names.add(name.lower())
+        out.append({"id": pid, "name": name, "start": a, "stop": b, "min": m})
+    zs = []
+    for z in zones:
+        if z is not None and (not isinstance(z, str) or z not in ids):
+            return None, "Vùng đang gán loại cây không tồn tại"
+        zs.append(z)
+    return {"plants": out, "zones": zs}, None
+
+
+def load_plants():
+    with PLANTS_LOCK:
+        try:
+            data = json.loads(plants_path().read_text(encoding="utf-8"))
+            clean, err = validate_plants(data)
+            if not err:
+                return clean
+        except (OSError, ValueError):
+            pass
+    return json.loads(json.dumps(PLANTS_DEFAULT))
+
+
+def save_plants(data):
+    path = plants_path()
+    with PLANTS_LOCK:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix="plants-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -143,6 +232,26 @@ class Handler(SimpleHTTPRequestHandler):
         return None
 
     def api_get(self, path):
+        if path == "/api/sync/status":
+            if not self._user():
+                return self._json(401, {"ok": False, "error": "Chưa đăng nhập"})
+            try:
+                return self._json(200, sync_status.query())
+            except (sqlite3.Error, OSError):
+                return self._json(503, {"ok": False, "error": "History unavailable"})
+        if path.startswith("/api/history/"):
+            if not self._user():
+                return self._json(401, {"ok": False, "error": "Chưa đăng nhập"})
+            kind = path.removeprefix("/api/history/")
+            if kind not in sync_store.TABLES:
+                return self._json(404, {"ok": False, "error": "Không tìm thấy"})
+            try:
+                result = history_api.query(kind, urlparse(self.path).query)
+            except ValueError as e:
+                return self._json(400, {"ok": False, "error": str(e)})
+            except (sqlite3.Error, OSError):
+                return self._json(503, {"ok": False, "error": "History unavailable"})
+            return self._json(200, result)
         if path == "/api/status":
             u = self._user()
             return self._json(200, {
@@ -153,6 +262,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not u:
                 return self._json(401, {"ok": False, "error": "Chưa đăng nhập"})
             return self._json(200, {"ok": True, "user": {"name": u["name"], "role": u["role"]}})
+        if path == "/api/plants":
+            if not self._user():
+                return self._json(401, {"ok": False, "error": "Chưa đăng nhập"})
+            return self._json(200, {"ok": True, **load_plants(), "maxRunMin": MAX_RUN_MIN})
         self._json(404, {"ok": False, "error": "Không tìm thấy"})
 
     # ---------- POST ----------
@@ -160,6 +273,24 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path).path
         if not path.startswith("/api/"):
             return self.send_error(HTTPStatus.NOT_FOUND)
+        if path in ("/api/sync", "/api/sync/heartbeat"):
+            token = os.environ.get("IRRIGATION_SYNC_TOKEN", "")
+            supplied = self.headers.get("Authorization", "")
+            if not token or not hmac.compare_digest(supplied.encode(), ("Bearer " + token).encode()):
+                return self._json(401, {"ok": False, "error": "Sync unauthorized"})
+            data, err = self._read_json()
+            if err:
+                return self._json(400, {"ok": False, "error": err})
+            try:
+                if path == "/api/sync/heartbeat":
+                    sync_status.report(data)
+                    return self._json(200, {"ok": True})
+                keys = sync_store.ingest(data)
+            except (ValueError, TypeError) as e:
+                return self._json(400, {"ok": False, "error": str(e)})
+            except (sqlite3.Error, OSError):
+                return self._json(503, {"ok": False, "error": "History unavailable"})
+            return self._json(200, {"ok": True, "keys": keys})
         if not self._same_origin():
             return self._json(403, {"ok": False, "error": "Yêu cầu bị từ chối"})
         if path == "/api/logout":
@@ -168,6 +299,17 @@ class Handler(SimpleHTTPRequestHandler):
         data, err = self._read_json()
         if err:
             return self._json(400, {"ok": False, "error": err})
+        if path == "/api/plants":
+            if not self._user():
+                return self._json(401, {"ok": False, "error": "Chưa đăng nhập"})
+            clean, err = validate_plants(data)
+            if err:
+                return self._json(400, {"ok": False, "error": err})
+            try:
+                save_plants(clean)
+            except OSError:
+                return self._json(500, {"ok": False, "error": "Máy chủ không ghi được data/plants.json"})
+            return self._json(200, {"ok": True, **clean})
         if path == "/api/login":
             return self.api_login(data)
         if path == "/api/register":

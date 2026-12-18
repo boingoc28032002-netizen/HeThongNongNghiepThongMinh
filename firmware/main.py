@@ -32,6 +32,7 @@ def peripheral_loop () :
 import os
 import traceback
 import sqlite3
+from collections import deque
 try:
     import json
 except Exception:
@@ -39,7 +40,7 @@ except Exception:
 
 # irrigation_core.py - GIAI DOAN 4A + 4F: loi dieu khien tuoi (cac vung kho tuoi DONG THOI; them nhiet do, anh sang)
 # Thuan Python, KHONG import cpu/pio/spidev/time. Thoi gian (giay mo phong)
-# do ben goi truyen vao qua tham so now (dem tick: so tick * 0.05).
+# do ben goi truyen vao qua tham so now (dong ho Clock trong main: THOI GIAN THUC, doc time.time()).
 # Tuong thich Python 3.9. Dong log khong chua ky tu phan tram.
 
 # ---- Cau hinh (gia tri thu nghiem, co the chinh) ----
@@ -50,9 +51,11 @@ CONFIG = {
     "water_ok_at": 25.0,      # muc nuoc phuc hoi (tao tre, tranh nhap nhay)
     "valve_lead_s": 1.0,      # mo van truoc khi bat bom
     "valve_lag_s": 1.0,       # tat bom truoc, 1 s sau moi dong van
-    "max_run_s": 300.0,       # MOI VUNG tuoi toi da 300 s (5 phut) tinh tu luc van cua vung do bat dau RUNNING
+    "max_run_s": 300.0,       # MAC DINH cho vung CHUA chon loai cay: tuoi toi da 300 s (5 phut) tinh tu luc van cua vung do bat dau RUNNING.
+                              # Vung DA chon loai cay (zcfg) tuoi dung thoi gian cua loai cay, KHONG bi gia tri nay chan
+    "zone_run_cap_s": 7200.0, # tran an toan cho thoi gian tuoi cua loai cay (2 gio) de chong nhap nham; phai khop MAX_RUN_MIN trong server.py
     "cooldown_s": 60.0,       # moi vung nghi toi thieu 60 s (1 phut) sau khi bi cat roi moi duoc tuoi lai
-    "pump_max_run_s": 0.0,    # 0 = KHONG cat chung theo bom (moi vung tu dem gio rieng). >0 = bom chay lien tuc qua so giay nay thi cat het cac vung va nghi cooldown_s
+    "pump_max_run_s": 0.0,    # 0 = KHONG gioi han theo BOM (moi vung tu dem gio rieng). Dat >0 chi khi that su muon cat chung ca 3 vung
     "max_parallel": 3,        # so vung duoc tuoi dong thoi (3 = vung nao kho la mo van ngay)
     "raw_max": 1023,
     # ---- Nhiet do / anh sang (4F). Tat ca la gia tri thu nghiem, co the chinh ----
@@ -89,7 +92,7 @@ def raw_to_pct(raw, raw_max=1023):
         return None
     # Lam tron 1 chu so thap phan (dung bang so hien tren dashboard). Neu khong lam tron:
     # bien tro chinh 40% -> ADC = floor(0.4*1024) = 409 -> 409*100/1023 = 39.98 < 40 -> tuoi nham,
-    # trong khi dashboard hien 40.0.
+    # trong khi dashboard hien 40.0. Cac nguong loai cay (35, 55...) cung gap dung loi nay.
     return round(raw * 100.0 / raw_max, 1)
 
 
@@ -174,9 +177,16 @@ class IrrigationController:
         self.deferred = [False] * ZONES
         self.eff_start = self.cfg["start_below"]
         self.eff_stop = self.cfg["stop_at"]
+        # cau hinh rieng tung vung theo loai cay (Buoc 2): None = dung nguong chung start_below/stop_at
+        self.zcfg = [None] * ZONES      # moi phan tu: (bat_dau, dung, so_giay_tuoi_toi_da) hoac None
+        self.z_start = [self.eff_start] * ZONES   # nguong hieu luc tung vung (da cong do lech nhiet do)
+        self.z_stop = [self.eff_stop] * ZONES
         # che do van hanh (dieu khien tu dashboard): auto / manual
         self.mode = "auto"
         self.manual = [False] * ZONES   # che do manual: vung nao duoc yeu cau mo
+        self.pump_req = False           # che do manual: nguoi dung yeu cau bat bom (bom chi chay khi co van mo)
+        self.pump_block_until = 0.0     # chua het thoi diem nay thi KHONG cho bat bom thu cong (nghi sau max_run)
+        self._now = 0.0                 # thoi diem cua lan update gan nhat (de kiem tra lenh)
 
     # ---- tien ich ----
     def _outputs(self):
@@ -193,6 +203,14 @@ class IrrigationController:
             self.manual[z] = False     # moi lan dong van (nuoc thap, qua gio, loi...) deu huy yeu cau thu cong
         self.stop_reason[z] = reason  # bom tu dong tat khi khong con vung RUNNING; van dong tre valve_lag_s
         self._enter(z, CLOSING, now, events, reason)
+
+    def _run_limit(self, z):
+        """(so giay, ly do) toi da cho 1 lan tuoi cua vung z, tinh tu luc van vung do vao RUNNING.
+        Che do tu dong + vung da chon loai cay: thoi gian cua loai cay. Con lai: max_run_s mac dinh."""
+        zc = self.zcfg[z]
+        if zc is not None and self.mode == "auto":
+            return zc[2], "run_time"
+        return self.cfg["max_run_s"], "max_run"
 
     def _summary(self):
         active = [z for z in range(ZONES) if self.zst[z] != IDLE]
@@ -239,6 +257,14 @@ class IrrigationController:
         shift = cfg["temp_shift"] if band == "hot" else (-cfg["temp_shift"] if band == "cool" else 0.0)
         self.eff_start = cfg["start_below"] + shift
         self.eff_stop = cfg["stop_at"] + shift
+        for z in range(ZONES):
+            zc = self.zcfg[z]
+            if zc is None:
+                self.z_start[z] = self.eff_start
+                self.z_stop[z] = self.eff_stop
+            else:
+                self.z_start[z] = zc[0] + shift
+                self.z_stop[z] = zc[1] + shift
         # canh bao qua nong / qua lanh (co tao tre)
         if temp is None:
             hot = cold = False
@@ -276,6 +302,7 @@ class IrrigationController:
     def update(self, now, soil, water, temp=None, light=None):
         cfg = self.cfg
         events = []
+        self._now = now
         self._update_env(temp, light, events)
 
         # 1. Muc nuoc co tao tre
@@ -297,9 +324,9 @@ class IrrigationController:
                 fault[z] = True
                 self.need[z] = False
                 continue
-            if v < self.eff_start:
+            if v < self.z_start[z]:
                 self.need[z] = True
-            elif v >= self.eff_stop:
+            elif v >= self.z_stop[z]:
                 self.need[z] = False
 
         # 2b. Che do thu cong: nhu cau do nguoi dung quyet dinh (cam bien loi van chan)
@@ -307,14 +334,16 @@ class IrrigationController:
             for z in range(ZONES):
                 self.need[z] = bool(self.manual[z]) and not fault[z]
 
-        # 3a. (tuy chon) Gioi han cua BOM dung chung: chi ap dung khi pump_max_run_s > 0.
-        #     Mac dinh TAT, vi neu bat thi vung mo van tre se bi cat som theo cac vung mo truoc (khong du max_run_s cua rieng no).
+        # 3a. (tuy chon) Gioi han cua BOM dung chung: chi ap dung khi pump_max_run_s > 0. MAC DINH TAT.
+        #     Khong con cat chung theo bom: neu bat thi cac vung mo van tre se bi cat som theo vung mo truoc,
+        #     khong du thoi gian cua loai cay. Moi vung tu dem gio rieng (xem _run_limit).
         if cfg["pump_max_run_s"] > 0 and self.pump_since is not None and now - self.pump_since >= cfg["pump_max_run_s"]:
             for z in range(ZONES):
                 if self.zst[z] in (OPENING, RUNNING):
                     self._begin_closing(z, now, events, "max_run")
             # bom tat ngay tick nay (muc 5); mo van lai truoc valve_lead_s de bom bat lai dung sau cooldown_s
             self.pump_rest_until = now + max(0.0, cfg["cooldown_s"] - cfg["valve_lead_s"])
+            self.pump_block_until = now + cfg["cooldown_s"]
             events.append("PUMP rest %.0f s" % cfg["cooldown_s"])
 
         # 3. May trang thai tung vung
@@ -324,7 +353,9 @@ class IrrigationController:
                 if self.water_low:
                     self._begin_closing(z, now, events, "water_low")
                 elif fault[z] or not self.need[z]:
-                    self._begin_closing(z, now, events, "need_gone")
+                    self._begin_closing(z, now, events, "manual_off" if (self.mode == "manual" and not fault[z]) else "need_gone")
+                elif self.mode == "manual" and not self.pump_req:
+                    pass   # thu cong: van da mo, cho nguoi dung bat bom
                 elif now - self.t_state[z] >= cfg["valve_lead_s"]:
                     self.t_run_start[z] = now
                     self._enter(z, RUNNING, now, events)
@@ -334,18 +365,32 @@ class IrrigationController:
                 elif fault[z]:
                     self._begin_closing(z, now, events, "sensor_fault")
                 elif not self.need[z]:
-                    self._begin_closing(z, now, events, "target_reached")
-                elif now - self.t_run_start[z] >= cfg["max_run_s"]:
-                    self._begin_closing(z, now, events, "max_run")
+                    self._begin_closing(z, now, events, "manual_off" if self.mode == "manual" else "target_reached")
+                elif self.mode == "manual" and not self.pump_req:
+                    # nguoi dung tat bom: bom dung truoc, van van mo (dong van la buoc sau)
+                    self._enter(z, OPENING, now, events, "pump_off")
+                else:
+                    lim, why = self._run_limit(z)
+                    if now - self.t_run_start[z] >= lim:
+                        # vung nao tuoi LIEN TUC du thoi gian cua rieng no thi moi dong, cac vung khac khong bi anh huong
+                        self._begin_closing(z, now, events, why)
             elif st == CLOSING:
                 if now - self.t_state[z] >= cfg["valve_lag_s"]:
                     self.valves[z] = False
                     self.last_stop[z] = now
                     self._enter(z, IDLE, now, events, self.stop_reason[z])
 
+        # 3b. Thu cong: yeu cau bat bom tu huy khi nuoc thap hoac khong con van nao mo (bom tat truoc, van dong sau)
+        if self.pump_req:
+            if self.mode != "manual":
+                self.pump_req = False
+            elif self.water_low or not any(s in (OPENING, RUNNING) for s in self.zst):
+                self.pump_req = False
+                events.append("MANUAL pump off auto")
+
         # 4. Vung nao dang kho (va het cooldown) thi mo van ngay, vung kho nhat truoc
         newdef = [False] * ZONES
-        if (not self.water_low) and now >= self.pump_rest_until:
+        if (not self.water_low) and (self.mode == "manual" or now >= self.pump_rest_until):
             active = sum(1 for z in range(ZONES) if self.zst[z] != IDLE)
             cands = []
             for z in range(ZONES):
@@ -389,6 +434,7 @@ class IrrigationController:
         if mode != self.mode:
             self.mode = mode
             self.manual = [False] * ZONES
+            self.pump_req = False
         return "MODE " + mode
 
     def set_zone(self, z, on):
@@ -396,8 +442,29 @@ class IrrigationController:
             return "CMD rejected: can che do thu cong"
         if on and self.water_low:
             return "CMD rejected: water_low"
+        if (not on) and self.pump_req and self.zst[z] in (OPENING, RUNNING):
+            # khong cho dong van cuoi cung khi bom con chay (bom phai tat truoc)
+            others = [k for k in range(ZONES) if k != z and self.zst[k] in (OPENING, RUNNING)]
+            if not others:
+                return "CMD rejected: tat bom truoc khi dong van"
         self.manual[z] = bool(on)
         return "MANUAL zone=%d %s" % (z, "on" if on else "off")
+
+    def set_pump(self, on):
+        """Thu cong: bat/tat bom. Bat bom chi khi da co van mo; tat bom luon duoc."""
+        if self.mode != "manual":
+            return "CMD rejected: can che do thu cong"
+        if not on:
+            self.pump_req = False
+            return "MANUAL pump off"
+        if self.water_low:
+            return "CMD rejected: water_low"
+        if self._now < self.pump_block_until:
+            return "CMD rejected: bom dang nghi %.0f s" % (self.pump_block_until - self._now)
+        if not any(self.zst[z] in (OPENING, RUNNING) and self.valves[z] for z in range(ZONES)):
+            return "CMD rejected: chua mo van"
+        self.pump_req = True
+        return "MANUAL pump on"
 
     def set_thresholds(self, start, stop):
         if not (0.0 <= start < stop <= 100.0 and stop - start >= 10.0):
@@ -406,9 +473,32 @@ class IrrigationController:
         self.cfg["stop_at"] = stop
         return "THR %d %d" % (round(start), round(stop))
 
+    def set_zone_cfg(self, z, start, stop, run_min):
+        """Buoc 2: nguong + thoi gian tuoi toi da (phut) rieng cho vung z (theo loai cay)."""
+        if z < 0 or z >= ZONES:
+            return "CMD rejected: vung khong hop le"
+        if not (0.0 <= start < stop <= 100.0 and stop - start >= 10.0):
+            return "CMD rejected: nguong khong hop le"
+        lim = self.cfg["zone_run_cap_s"] / 60.0
+        if not (0.5 <= run_min <= lim):
+            return "CMD rejected: thoi gian tuoi 0.5-%d phut" % int(lim)
+        self.zcfg[z] = (start, stop, run_min * 60.0)
+        self.z_start[z] = start       # co hieu luc ngay, vong update ke tiep cong them do lech nhiet do
+        self.z_stop[z] = stop
+        return "ZCFG zone=%d %d %d %s" % (z, round(start), round(stop), ("%.1f" % run_min).rstrip("0").rstrip("."))
+
+    def clear_zone_cfg(self, z):
+        if z < 0 or z >= ZONES:
+            return "CMD rejected: vung khong hop le"
+        self.zcfg[z] = None
+        self.z_start[z] = self.eff_start
+        self.z_stop[z] = self.eff_stop
+        return "ZCFG zone=%d default" % z
+
     def emergency_stop(self, now):
         self.mode = "manual"
         self.manual = [False] * ZONES
+        self.pump_req = False
         self.force_all_off(now)
         return "STOP all"
 
@@ -436,6 +526,7 @@ TICK = 0.05              # chu ky vong lap MUC TIEU (giay). Thoi gian thuc te do
 SENSE_S = 0.25           # doc ADC moi 0.25 s
 STATUS_S = 0.15          # ghi dong trang thai moi 0.15 s (dat 1.0 neu muon log thua hon)
 MIN_SLEEP = 0.005        # luon nhuong CPU toi thieu chut nay moi vong (de Proteus xu ly su kien)
+CLOCK_LOG_S = 10.0       # ghi dong CLOCK de doi chieu voi dong ho may moi 10 s
 
 CH_SOIL = [0, 1, 2]       # RV1, RV2, RV3 -> vung 1, 2, 3
 CH_SOIL4 = 3              # RV4: chi ghi log, khong tham gia dieu khien
@@ -509,11 +600,21 @@ class Every:
         return False
 
 
+LOG_MAX_BYTES = 5 * 1024 * 1024    # vuot muc nay thi xoay log luc khoi dong
+
+
 def init_log():
     global LOG_FILE
     try:
         path = os.path.join(os.getcwd(), "irrigation4b_log.txt")
-        LOG_FILE = open(path, "w")
+        try:
+            if os.path.getsize(path) > LOG_MAX_BYTES:    # log qua lon: giu 1 ban cu (.1), mo file moi
+                os.replace(path, path + ".1")
+        except Exception:
+            pass
+        LOG_FILE = open(path, "a")                        # ghi noi tiep, khong xoa log lan chay truoc
+        LOG_FILE.write("===== KHOI DONG %s =====\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+        LOG_FILE.flush()
         print("LOG FILE:", path)
     except Exception as e:
         LOG_FILE = None
@@ -535,10 +636,33 @@ def out(msg):
 # =====================================================================
 DB_DIR = r"E:\SU PHAM KY THUAT\TLCN\Protus\irrigation_data"
 DB_FILE = "irrigation.db"
-DB_EVERY = 20            # ghi 1 dong readings moi 100 tick (5 s mo phong)
+DB_EVERY = 20            # ghi 1 dong readings moi DB_EVERY*TICK giay THUC (20*0.05 = 1 s)
 
 DB = None                 # ket noi sqlite, None neu mo that bai
 DB_RUN = 0                # so thu tu lan chay
+
+
+DB_RETRY_S = 3.0
+DB_QUEUE_MAX = 4096
+DB_PENDING = deque()
+DB_NEXT_TRY = 0.0
+DB_DROPPED = 0
+
+
+def db_failure(e):
+    global DB, DB_NEXT_TRY
+    if DB is not None:
+        try:
+            DB.rollback()
+        except Exception:
+            pass
+        try:
+            DB.close()
+        except Exception:
+            pass
+    DB = None
+    DB_NEXT_TRY = time.monotonic() + DB_RETRY_S
+    out("DB LOI, thu lai sau 3s: " + repr(e))
 
 
 def init_db():
@@ -548,7 +672,12 @@ def init_db():
         if not os.path.isdir(DB_DIR):
             os.makedirs(DB_DIR)
         path = os.path.join(DB_DIR, DB_FILE)
-        DB = sqlite3.connect(path)
+        DB = sqlite3.connect(path, timeout=0.0)
+        DB.execute("PRAGMA busy_timeout=0")
+        mode = DB.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+        if mode.lower() != "wal":
+            raise sqlite3.OperationalError("WAL unavailable: " + mode)
+        DB.execute("BEGIN IMMEDIATE")
         DB.execute("CREATE TABLE IF NOT EXISTS runs ("
                    "id INTEGER PRIMARY KEY AUTOINCREMENT, "
                    "enable_outputs INTEGER)")
@@ -566,44 +695,142 @@ def init_db():
         DB.execute("CREATE TABLE IF NOT EXISTS events ("
                    "id INTEGER PRIMARY KEY AUTOINCREMENT, run INTEGER, sim_t REAL, "
                    "text TEXT)")
-        cur = DB.execute("INSERT INTO runs (enable_outputs) VALUES (?)",
-                         (1 if ENABLE_OUTPUTS else 0,))
-        DB_RUN = cur.lastrowid
+        # Mo rong database cu theo huong backward-compatible: khong xoa/doi cot cu.
+        for tbl in ("readings", "events"):
+            have = [r[1] for r in DB.execute("PRAGMA table_info(%s)" % tbl)]
+            if "ts" not in have:     # gio that (epoch, giay); dong cu de NULL, khong suy doan
+                DB.execute("ALTER TABLE %s ADD COLUMN ts REAL" % tbl)
+        have = [r[1] for r in DB.execute("PRAGMA table_info(readings)")]
+        if "record_key" not in have:
+            DB.execute("ALTER TABLE readings ADD COLUMN record_key TEXT")
+        have = [r[1] for r in DB.execute("PRAGMA table_info(events)")]
+        for col, typ in (("event_type", "TEXT"), ("zone_id", "INTEGER"), ("source", "TEXT"), ("record_key", "TEXT")):
+            if col not in have:
+                DB.execute("ALTER TABLE events ADD COLUMN %s %s" % (col, typ))
+                have.append(col)
+        DB.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_readings_record_key ON readings(record_key)")
+        DB.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_events_record_key ON events(record_key)")
+        DB.execute("CREATE TABLE IF NOT EXISTS controls ("
+                   "id INTEGER PRIMARY KEY AUTOINCREMENT, record_key TEXT UNIQUE, "
+                   "run INTEGER, ts REAL, command_id TEXT, source TEXT, user TEXT, "
+                   "zone_id INTEGER, action TEXT, result TEXT, message TEXT)")
+        run_id = DB_RUN
+        if not run_id:
+            cur = DB.execute("INSERT INTO runs (enable_outputs) VALUES (?)",
+                             (1 if ENABLE_OUTPUTS else 0,))
+            run_id = cur.lastrowid
         DB.commit()
+        DB_RUN = run_id
         out("DB SAN SANG: " + path + " run=" + str(DB_RUN))
     except Exception as e:
-        DB = None
-        out("Mo DB LOI (van chay, khong ghi DB): " + repr(e))
+        db_failure(e)
+
+
+def db_enqueue(table, columns, values):
+    global DB_DROPPED
+    if len(DB_PENDING) >= DB_QUEUE_MAX:
+        DB_DROPPED += 1
+        if DB_DROPPED == 1 or DB_DROPPED % 100 == 0:
+            out("DB queue full, dropped=" + str(DB_DROPPED))
+        return
+    DB_PENDING.append((table, columns, values))
+
+
+def db_service():
+    # One record per tick; never sleep waiting for SQLite locks.
+    if DB is None:
+        if time.monotonic() < DB_NEXT_TRY:
+            return
+        init_db()
+        if DB is None:
+            return
+    if not DB_PENDING:
+        return
+    table, columns, values = DB_PENDING[0]
+    try:
+        cur = DB.execute("INSERT INTO " + table + " (run," + columns + ") VALUES (" +
+                         ",".join(["?"] * (len(values) + 1)) + ")", (DB_RUN,) + values)
+        prefix = {"readings": "reading", "events": "event", "controls": "control"}[table]
+        DB.execute("UPDATE " + table + " SET record_key=? WHERE id=?",
+                   ("%s_%d_%d" % (prefix, DB_RUN, cur.lastrowid), cur.lastrowid))
+        DB.commit()
+        DB_PENDING.popleft()
+    except Exception as e:
+        db_failure(e)
 
 
 def db_reading(now, ctrl, soil, soil4, water, light, outputs):
-    if DB is None:
-        return
-    try:
-        v = outputs["valves"]
-        DB.execute(
-            "INSERT INTO readings (run, sim_t, state, zone, soil1, soil2, soil3, "
-            "soil4, water, light, pump, valve1, valve2, valve3, temp, night, harsh) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (DB_RUN, now, ctrl.state, ctrl.zone,
-             soil[0], soil[1], soil[2], soil4, water, light,
-             1 if outputs["pump"] else 0,
-             1 if v[0] else 0, 1 if v[1] else 0, 1 if v[2] else 0,
-             ctrl.temp, 1 if ctrl.night else 0, 1 if ctrl.harsh else 0))
-        DB.commit()
-    except Exception as e:
-        out("Ghi readings LOI: " + repr(e))
+    v = outputs["valves"]
+    db_enqueue("readings", "sim_t,state,zone,soil1,soil2,soil3,soil4,water,light,pump,valve1,valve2,valve3,temp,night,harsh,ts",
+               (now, ctrl.state, ctrl.zone, soil[0], soil[1], soil[2], soil4, water, light,
+                int(bool(outputs["pump"])), int(bool(v[0])), int(bool(v[1])), int(bool(v[2])),
+                ctrl.temp, int(bool(ctrl.night)), int(bool(ctrl.harsh)), time.time()))
 
 
-def db_event(now, text):
-    if DB is None:
-        return
+def db_event(now, text, source_override=None):
+    message = str(text)
+    etype, zone_id, source = _event_meta(message)
+    if source_override is not None:
+        source = source_override
+    db_enqueue("events", "sim_t,text,ts,event_type,zone_id,source",
+               (now, message, time.time(), etype, zone_id, source))
+
+
+def _event_meta(message):
+    """Phan loai su kien bang mau chuoi firmware; khong thay doi text goc."""
+    m = str(message)
+    etype = "system"
+    source = "SYSTEM"
+    if m.startswith("STATE "):
+        etype = "irrigation_state"
+        source = "AUTO" if "auto" in m.lower() else "SYSTEM"
+    elif m.startswith("WATER "):
+        etype = "water_level"
+    elif m.startswith("MQTT OFFLINE") or m.startswith("MQTT ONLINE"):
+        etype = "mqtt_connection"
+    elif m.startswith("MODE "):
+        etype = "mode_change"
+        source = "MANUAL"
+    elif m.startswith("MANUAL "):
+        etype = "manual_action"
+        source = "MANUAL"
+    elif m.startswith("CMD rejected"):
+        etype = "command_rejected"
+        source = "MANUAL"
+    elif m.startswith("STOP "):
+        etype = "emergency_stop"
+        source = "MANUAL"
+    elif m.startswith("THR "):
+        etype = "threshold_change"
+        source = "MANUAL"
+    elif m.startswith("ZCFG "):
+        etype = "zone_config"
+        source = "MANUAL"
+    elif m.startswith("TEMP "):
+        etype = "temperature"
+    elif m.startswith("NIGHT "):
+        etype = "night_mode"
+    elif m.startswith("HARSH "):
+        etype = "sunlight_condition"
+    elif m.startswith("DEFER "):
+        etype = "irrigation_deferred"
+    elif m.startswith("FAILSAFE "):
+        etype = "failsafe"
+    zone_id = None
     try:
-        DB.execute("INSERT INTO events (run, sim_t, text) VALUES (?,?,?)",
-                   (DB_RUN, now, str(text)))
-        DB.commit()
-    except Exception as e:
-        out("Ghi events LOI: " + repr(e))
+        marker = "zone="
+        if marker in m:
+            zone_id = int(m.split(marker, 1)[1].split()[0].rstrip(","))
+        elif m.startswith("MANUAL zone="):
+            zone_id = int(m.split("zone=", 1)[1].split()[0])
+    except Exception:
+        zone_id = None
+    return etype, zone_id, source
+
+
+def db_control(now, source, action, result, message, zone_id=None, command_id=None, user=None):
+    db_enqueue("controls", "ts,command_id,source,user,zone_id,action,result,message",
+               (time.time(), command_id, source, user, zone_id, str(action), str(result), str(message)))
 
 
 def close_db():
@@ -628,7 +855,7 @@ MQTT_PORT = 1883
 MQTT_BASE = "irrigation"  # cac topic: irrigation/status, irrigation/readings, irrigation/events
 MQTT_CLIENT_ID = "smart_irrigation_rpi"
 MQTT_RETRY_S = 10.0       # sau khi that bai, doi 10 s mo phong roi thu lai
-MQTT_PUB_EVERY = 20      # gui 1 ban tin readings moi 100 tick (5 s mo phong)
+MQTT_PUB_EVERY = 20      # gui 1 ban tin readings moi MQTT_PUB_EVERY*TICK giay THUC (20*0.05 = 1 s)
 MANUAL_FAILSAFE_S = 60.0   # thu cong ma mat MQTT qua so giay mo phong nay thi tu ve che do tu dong
 
 try:
@@ -680,6 +907,13 @@ class MqttLite:
         self.rbuf = b""
         self.sent = 0
         self.dropped = 0
+        self.last_reason = ""   # ly do va thoi diem cua lan _fail gan nhat (de ghi SQLite)
+        self.last_fail_t = 0.0
+        self.keepalive_s = 30       # keepalive khai bao trong CONNECT (giay that cua broker)
+        self.ping_s = 20.0          # chu ky PINGREQ (dong ho that, time.monotonic)
+        self.pong_wait_s = 10.0     # cho PINGRESP toi da, qua han thi _fail
+        self.t_ping = 0.0
+        self.ping_pending = False
         self.cmds = []          # (topic, payload) nhan tu broker
 
     # ---- noi bo ----
@@ -692,6 +926,9 @@ class MqttLite:
             self.sock = None
 
     def _fail(self, now, reason):
+        self.last_reason = reason
+        self.last_fail_t = now
+        self.ping_pending = False
         self._close_sock()
         self.state = MQ_OFF
         self.rbuf = b""
@@ -699,8 +936,8 @@ class MqttLite:
         self._log("[%.2f] MQTT OFFLINE: %s. Thu lai sau %.0f s" % (now, reason, self.retry_s))
 
     def _connect_packet(self):
-        # co: clean session 0x02 + will 0x04 + will retain 0x20; keepalive = 0 (khong can ping)
-        vh = _mq_str("MQTT") + bytes([4, 0x26, 0, 0])
+        # co: clean session 0x02 + will 0x04 + will retain 0x20; keepalive = self.keepalive_s
+        vh = _mq_str("MQTT") + bytes([4, 0x26, self.keepalive_s >> 8, self.keepalive_s & 255])
         pl = (_mq_str(self.client_id) + _mq_str(self.base + "/status")
               + _mq_str("offline"))
         body = vh + pl
@@ -754,6 +991,8 @@ class MqttLite:
                         self.rbuf = b""
                         self.state = MQ_ONLINE
                         self.t_check = now
+                        self.t_ping = time.monotonic()
+                        self.ping_pending = False
                         self._log("[%.2f] MQTT ONLINE" % now)
                         self.publish("status", "online", True)
                         self._subscribe()
@@ -772,6 +1011,15 @@ class MqttLite:
                     else:
                         self.rbuf += data
                         self._parse()
+                if self.state == MQ_ONLINE:
+                    m = time.monotonic()
+                    if self.ping_pending:
+                        if m - self.t_ping > self.pong_wait_s:
+                            self._fail(now, "het gio cho PINGRESP")
+                    elif m - self.t_ping >= self.ping_s:
+                        self.sock.send(bytes([0xC0, 0x00]))
+                        self.t_ping = m
+                        self.ping_pending = True
 
     def _subscribe(self):
         body = bytes([0, 1]) + _mq_str(self.base + "/cmd") + bytes([0])
@@ -793,7 +1041,9 @@ class MqttLite:
                 mult *= 128
             if not done or len(b) - i < ln:
                 break
-            if (b[0] >> 4) == 3 and ln >= 2:
+            if (b[0] >> 4) == 13:
+                self.ping_pending = False
+            elif (b[0] >> 4) == 3 and ln >= 2:
                 tl = (b[i] << 8) | b[i + 1]
                 topic = b[i + 2:i + 2 + tl].decode("utf-8", "ignore")
                 self.cmds.append((topic, b[i + 2 + tl:i + ln].decode("utf-8", "ignore")))
@@ -849,8 +1099,38 @@ class MqttLite:
 # ---- MQTT_LITE_END ----
 
 
+def db_mq_transition(now, mq, st):
+    """Ghi SQLite khi MQTT chuyen ONLINE <-> mat ket noi. Goi 1 lan moi tick, sau mq.poll().
+    st = {'prev': False, 'lost_at': None}. Lan ket noi dau tien (chua tung ONLINE) khong ghi gi.
+    Khong publish gi them, khong anh huong dieu khien."""
+    online = (mq.state == "ONLINE")
+    if online == st["prev"]:
+        return
+    st["prev"] = online
+    if online:
+        if st["lost_at"] is not None:
+            db_event(now, "MQTT ONLINE: khoi phuc sau %.0f s (mat luc %.2f)" % (
+                now - st["lost_at"], st["lost_at"]))
+            st["lost_at"] = None
+    else:
+        st["lost_at"] = mq.last_fail_t
+        db_event(now, "MQTT OFFLINE: " + str(mq.last_reason))
+
+
 def jnum(v):
     return "null" if v is None else ("%.1f" % v)
+
+
+def zcfg_json(ctrl):
+    """[[bat_dau, dung, phut] hoac null] x 3: cau hinh rieng tung vung (null = dung nguong chung)."""
+    parts = []
+    for zc in ctrl.zcfg:
+        parts.append("null" if zc is None else "[%.1f,%.1f,%.2f]" % (zc[0], zc[1], zc[2] / 60.0))
+    return "[" + ",".join(parts) + "]"
+
+
+def zthr_json(ctrl, z):
+    return "[%.1f,%.1f]" % (ctrl.z_start[z], ctrl.z_stop[z])
 
 
 def reading_json(now, ctrl, soil, soil4, water, light, outputs):
@@ -858,7 +1138,7 @@ def reading_json(now, ctrl, soil, soil4, water, light, outputs):
     return ('{"run":%d,"t":%.1f,"state":"%s","zone":%s,'
             '"soil":[%s,%s,%s],"soil4":%s,"water":%s,"light":%s,'
             '"temp":%s,"band":"%s","night":%d,"harsh":%d,"defer":[%d,%d,%d],"thr":[%s,%s],'
-            '"pump":%d,"valves":[%d,%d,%d],"mode":"%s"}' % (
+            '"pump":%d,"valves":[%d,%d,%d],"mode":"%s","zcfg":%s,"zthr":[%s,%s,%s]}' % (
                 DB_RUN, now, ctrl.state,
                 "null" if ctrl.zone is None else str(ctrl.zone),
                 jnum(soil[0]), jnum(soil[1]), jnum(soil[2]),
@@ -867,7 +1147,9 @@ def reading_json(now, ctrl, soil, soil4, water, light, outputs):
                 1 if ctrl.deferred[0] else 0, 1 if ctrl.deferred[1] else 0, 1 if ctrl.deferred[2] else 0,
                 jnum(ctrl.eff_start), jnum(ctrl.eff_stop),
                 1 if outputs["pump"] else 0,
-                1 if v[0] else 0, 1 if v[1] else 0, 1 if v[2] else 0, ctrl.mode))
+                1 if v[0] else 0, 1 if v[1] else 0, 1 if v[2] else 0, ctrl.mode,
+                zcfg_json(ctrl),
+                zthr_json(ctrl, 0), zthr_json(ctrl, 1), zthr_json(ctrl, 2)))
 
 
 def event_json(now, text):
@@ -899,8 +1181,15 @@ def handle_cmd(now, ctrl, payload):
             return ctrl.set_mode(c.get("value"))
         if k == "zone":
             return ctrl.set_zone(int(c.get("z")), bool(c.get("on")))
+        if k == "pump":
+            return ctrl.set_pump(bool(c.get("on")))
         if k == "thr":
             return ctrl.set_thresholds(float(c.get("start")), float(c.get("stop")))
+        if k == "zcfg":
+            z = int(c.get("z"))
+            if c.get("default"):
+                return ctrl.clear_zone_cfg(z)
+            return ctrl.set_zone_cfg(z, float(c.get("start")), float(c.get("stop")), float(c.get("run")))
         if k == "stop":
             msg = ctrl.emergency_stop(now)
             if ENABLE_OUTPUTS:
@@ -1001,13 +1290,14 @@ UI_PINS = [LCD_RS, LCD_E] + LCD_DATA + [p for pair in LED_PINS for p in pair] + 
 # ---- UI_BEGIN ----
 # Bao dong: ten -> (uu tien, nho = quan trong hon, chu ky s, [(bat dau, ket thuc) trong chu ky], keu toi da s)
 ALARMS = {
-    "water": (0, 1.0, [(0.0, 0.2)], 30.0),                    # het nuoc: bip bip lien tuc toi da 30 s
-    "sensor": (1, 3.0, [(0.0, 0.1), (0.25, 0.35)], 15.0),     # cam bien loi: 2 bip ngan moi 3 s
-    "tsensor": (1.5, 3.0, [(0.0, 0.1), (0.25, 0.35), (0.5, 0.6)], 15.0),  # LM35 loi: 3 bip ngan moi 3 s
-    "hot": (1.8, 4.0, [(0.0, 0.1), (0.2, 0.3), (0.4, 0.5)], 12.0),        # qua nong: 3 bip nhanh moi 4 s
-    "cold": (1.9, 4.0, [(0.0, 0.5)], 8.0),                    # qua lanh: 1 bip dai moi 4 s
-    "wifi": (2, 2.0, [(0.0, 0.1)], 6.0),                      # mat ket noi: bip trong 6 s
-    "dry": (3, 1.0, [(0.0, 0.1)], 1.0),                       # co vung moi can tuoi: 1 bip
+    # Moi tieng bip >= 0.3 s: BUZZER trong Proteus co BUFFERTIME 200 ms, bip ngan hon thi khong nghe thay
+    "water": (0, 1.0, [(0.0, 0.4)], 30.0),                    # het nuoc: bip lien tuc toi da 30 s
+    "sensor": (1, 3.0, [(0.0, 0.3), (0.6, 0.9)], 15.0),       # cam bien loi: 2 bip moi 3 s
+    "tsensor": (1.5, 3.0, [(0.0, 0.3), (0.6, 0.9), (1.2, 1.5)], 15.0),  # LM35 loi: 3 bip moi 3 s
+    "hot": (1.8, 4.0, [(0.0, 0.3), (0.6, 0.9), (1.2, 1.5)], 12.0),      # qua nong: 3 bip moi 4 s
+    "cold": (1.9, 4.0, [(0.0, 0.8)], 8.0),                    # qua lanh: 1 bip dai moi 4 s
+    "wifi": (2, 2.0, [(0.0, 0.4)], 6.0),                      # mat ket noi: bip trong 6 s
+    "dry": (3, 1.0, [(0.0, 0.5)], 1.0),                       # co vung moi can tuoi: 1 bip
 }
 
 
@@ -1182,10 +1472,10 @@ def led_states(now, ctrl, soil, water, online):
         v = soil[z]
         if v is None:
             leds.append((blink, False))        # cam bien loi: do nhap nhay
-        elif v < ctrl.eff_start:
-            leds.append((True, False))         # do am < nguong bat dau (40, doi theo nhiet do): do
-        elif v >= ctrl.eff_stop:
-            leds.append((False, True))         # do am >= nguong dung (60, doi theo nhiet do): xanh
+        elif v < ctrl.z_start[z]:
+            leds.append((True, False))         # do am < nguong bat dau cua vung (mac dinh 40, doi theo loai cay / nhiet do): do
+        elif v >= ctrl.z_stop[z]:
+            leds.append((False, True))         # do am >= nguong dung cua vung (mac dinh 60): xanh
         else:
             leds.append((False, False))        # 40-60: tat ca hai (ke ca khi dang tuoi tiep den 60)
     if ctrl.night:                              # ban dem: tat den xanh, chi con den do canh bao
@@ -1316,12 +1606,15 @@ def run(max_ticks=None):
     light = None
     soil4 = None
     last_dry = None
+    last_logged_outputs = {"pump": False, "valves": [False, False, False]}
     off_since = None   # thoi diem mat MQTT (giay mo phong), None neu dang online
+    mq_tr = {"prev": False, "lost_at": None}   # theo doi chuyen trang thai MQTT de ghi SQLite
     n = 0
     now = 0.0
     clock = Clock(TICK)
     ev_sense, ev_db = Every(SENSE_S), Every(DB_EVERY * TICK)
     ev_pub, ev_status = Every(MQTT_PUB_EVERY * TICK), Every(STATUS_S)
+    ev_clock = Every(CLOCK_LOG_S)
     try:
         while max_ticks is None or n < max_ticks:
             t_start = time.time()
@@ -1337,9 +1630,21 @@ def run(max_ticks=None):
             outputs, events = ctrl.update(now, soil, water, temp, light)
             for e in events:
                 out("[%.2f] %s" % (now, e))
-                db_event(now, e)
+                db_event(now, e, ctrl.mode.upper())
                 if mq is not None:
                     mq.publish("events", event_json(now, e))
+
+            # Control log: ghi thay doi dau ra tu logic AUTO/MANUAL, khong chen vao controller.
+            _cur_pump = bool(outputs.get("pump"))
+            _cur_valves = [bool(x) for x in outputs.get("valves", [])]
+            if _cur_pump != last_logged_outputs["pump"]:
+                db_control(now, ctrl.mode.upper(), "pump %s" % ("ON" if _cur_pump else "OFF"),
+                          "state_changed", "Pump output %s" % ("ON" if _cur_pump else "OFF"))
+            for _z in range(min(3, len(_cur_valves))):
+                if _cur_valves[_z] != last_logged_outputs["valves"][_z]:
+                    db_control(now, ctrl.mode.upper(), "valve%d %s" % (_z + 1, "ON" if _cur_valves[_z] else "OFF"),
+                              "state_changed", "Zone %d valve output %s" % (_z + 1, "ON" if _cur_valves[_z] else "OFF"), _z)
+            last_logged_outputs = {"pump": _cur_pump, "valves": _cur_valves}
 
             if ENABLE_OUTPUTS:
                 apply_outputs(outputs)
@@ -1355,6 +1660,7 @@ def run(max_ticks=None):
 
             if mq is not None:
                 mq.poll(now)
+                db_mq_transition(now, mq, mq_tr)
                 # failsafe: che do thu cong + mat MQTT qua MANUAL_FAILSAFE_S -> ve tu dong
                 if mq.state == "ONLINE":
                     off_since = None
@@ -1369,6 +1675,17 @@ def run(max_ticks=None):
                 for _topic, _payload in mq.take_cmds():
                     _msg = handle_cmd(now, ctrl, _payload)
                     if _msg:
+                        _cmd = "unknown"
+                        _zone = None
+                        try:
+                            _parsed = json.loads(_payload) if json is not None else {}
+                            _cmd = str(_parsed.get("cmd", "unknown"))
+                            if _cmd == "zone" or _cmd == "zcfg":
+                                _zone = int(_parsed.get("z"))
+                        except Exception:
+                            pass
+                        _result = "rejected" if _msg.startswith("CMD rejected") else "accepted"
+                        db_control(now, "MANUAL", _cmd, _result, _msg, _zone)
                         out("[%.2f] %s" % (now, _msg))
                         db_event(now, _msg)
                         mq.publish("events", event_json(now, _msg))
@@ -1390,6 +1707,10 @@ def run(max_ticks=None):
                     [fmt(v) for v in soil], fmt(soil4), fmt(water), fmt(light),
                     fmt(temp), ctrl.temp_band, 1 if ctrl.night else 0, 1 if ctrl.harsh else 0,
                     "TAT" if mq is None else mq.state))
+            if ev_clock.due(now):
+                out("[%.1f] CLOCK he thong=%.1f s, gio may=%s, so vong=%d" % (
+                    now, now, time.strftime("%H:%M:%S"), n))
+            db_service()
             tick(t_start)
             n += 1
     finally:
@@ -1406,6 +1727,14 @@ def run(max_ticks=None):
                 mq.close(now)
             except Exception:
                 pass
+        # Bounded shutdown drain, after relay safety shutdown.
+        for _ in range(min(len(DB_PENDING), 64)):
+            before = len(DB_PENDING)
+            db_service()
+            if len(DB_PENDING) == before:
+                break
+        if DB_PENDING:
+            out("DB shutdown pending (RAM only): " + str(len(DB_PENDING)))
         close_db()
         if spi is not None:
             try:
@@ -1419,9 +1748,9 @@ def main():
     peripheral_setup()
     print("STEP 1: peripheral_setup xong")
     init_log()
-    init_db()
     out("=== 4D BAT DAU === ENABLE_OUTPUTS=%s RELAY_ACTIVE_HIGH=%s MQTT_ENABLE=%s" % (
         ENABLE_OUTPUTS, RELAY_ACTIVE_HIGH, MQTT_ENABLE))
+    db_event(0.0, "SYSTEM startup ENABLE_OUTPUTS=%s" % ENABLE_OUTPUTS, "SYSTEM")
     try:
         cpu.GPIO.setwarnings(False)
         cpu.GPIO.setmode(cpu.GPIO.BCM)
@@ -1432,9 +1761,11 @@ def main():
         run()
     except BaseException as e:
         out("LOI KHONG DOI TRUOC: " + repr(e))
+        db_event(0.0, "SYSTEM error: " + repr(e), "SYSTEM")
         out(traceback.format_exc())
     out("=== 4D KET THUC (giu mo phong song, relay tat) ===")
     while True:
+        db_service()
         tick()
 
 

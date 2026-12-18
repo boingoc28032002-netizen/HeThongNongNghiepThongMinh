@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {mergeReadings,fetchReadings,splitSeries} from '../dashboard/js/state/history-readings.js';
+const item=(t,run=142)=>({record_key:`r${t}`,payload:{run,sim_t:t,soil1:17,soil2:87,soil3:80,temp:null,water:76,light:72.2,pump:1,state:'RUNNING'}});
+const live=[{t:1,soil:[1,2,3]},{t:5,soil:[4,5,6]}];
+const before=JSON.stringify(live);
+const merged=mergeReadings(live,[item(1.015),item(2),item(3),item(4,143)],142);
+assert.equal(merged.length,4);assert.equal(merged[0].soil[0],17);assert.equal(merged[0].temp,null);assert.equal(JSON.stringify(live),before);
+assert.deepEqual(mergeReadings(live,[],142),live);
+assert.equal(mergeReadings([],Array.from({length:2100},(_,i)=>item(i)),142).length,2000);
+assert.equal(splitSeries([{t:1,v:2},{t:2,v:null},{t:3,v:4},{t:8,v:5}],d=>d.v).length,3);
+let calls=0;const result=await fetchReadings(142,undefined,async url=>{assert.match(url,/readings\?run=142/);calls++;return {ok:true,json:async()=>({ok:true,items:[item(calls)],has_more:calls===1})};});assert.equal(result.items.length,2);
+await assert.rejects(fetchReadings(142,undefined,async()=>({ok:false,status:503})),/503/);
+console.log('PASS: merge, run isolation, nulls, cap, gaps, pagination, HTTP error, immutable live state');

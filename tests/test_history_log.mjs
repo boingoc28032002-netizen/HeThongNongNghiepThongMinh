@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {mergeEvents,fetchLog} from '../dashboard/js/state/history-log.js';
+import {parseEvent} from '../dashboard/js/state/parser.js';
+const text='STATE IDLE -> OPENING zone=0 t=12.34 need soil=17';
+const live=parseEvent({t:12.34,text});
+const item={record_key:'event_1',payload:{sim_t:12.341,text}};
+assert.equal(mergeEvents([live],[item]).length,1);
+assert.equal(mergeEvents([live],[item,{record_key:'event_2',payload:{sim_t:10,text}}]).length,2);
+assert.equal(mergeEvents([live],[]).length,1);
+let calls=0;
+const result=await fetchLog('events',142,undefined,async url=>{calls++;assert.match(url,/run=142/);return {ok:true,json:async()=>({ok:true,items:[{record_key:String(calls)}],has_more:calls===1})};});
+assert.equal(result.items.length,2);
+await assert.rejects(fetchLog('events',142,undefined,async()=>({ok:false,status:401})),/401/);
+console.log('PASS: merge, offline backfill, fallback, pagination, HTTP error');

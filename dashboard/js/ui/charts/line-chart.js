@@ -1,7 +1,9 @@
+import {historyRun} from "../../state/offline-history.js";
 // Bieu do duong (SVG) + tooltip khi re chuot
 import {$} from "../../utils/dom.js";
 import {S, UI} from "../../state/store.js";
-import {curThr} from "../../state/selectors.js";
+import {curThr, zoneThr} from "../../state/selectors.js";
+import {mergeReadings,fetchReadings,splitSeries} from "../../state/history-readings.js";
 import {f1} from "../../utils/format.js";
 import {ZCOL, ZSHAPE, ZDASH, STNAME} from "../../constants.js";
 
@@ -29,16 +31,30 @@ function marker(shape,x,y,col){
   if(shape==="square")return '<rect x="'+(x-3.4)+'" y="'+(y-3.4)+'" width="6.8" height="6.8" fill="'+col+'"/>';
   return '<polygon points="'+x+','+(y-4.6)+' '+(x+4.6)+','+y+' '+x+','+(y+4.6)+' '+(x-4.6)+','+y+'" fill="'+col+'"/>';
 }
+let cache={run:null,items:[],status:"",truncated:false},busy=false;
+async function refreshReadings(){
+  if(busy||$("sec-analysis").hidden||historyRun()===null)return;
+  const run=historyRun();busy=true;
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+  try{const result=await fetchReadings(run,controller.signal);
+    if(historyRun()===run)cache={run,items:result.items,truncated:result.truncated,status:"Đã tải lịch sử từ máy chủ"};
+  }catch(e){if(historyRun()===run){if(cache.run!==run)cache={run,items:[],truncated:false};cache.status="Chưa tải được lịch sử; giữ dữ liệu đã nhận. Đang thử lại.";}}
+  finally{clearTimeout(timeout);busy=false;renderChart();}
+}
 let CC=null;   // boi canh bieu do cho tooltip
 export function renderChart(){
   const tab=UI.chart,svg=$("chart");
-  const W=640,H=270,L=44,R=tab==="combo"?40:14,T=12,B=30;
+  const cw=$("chartWrap"),W=Math.max(420,(cw&&cw.clientWidth)||640),H=Math.max(200,(cw&&cw.clientHeight)||270),L=44,R=tab==="combo"?40:14,T=12,B=30;
   const titles={soil:"Biến động độ ẩm đất",water:"Biến động mực nước",light:"Biến động ánh sáng",temp:"Biến động nhiệt độ (°C)",combo:"Nhiệt độ và độ ẩm đất cùng trục thời gian"};
+  svg.setAttribute("viewBox","0 0 "+W+" "+H);   // viewBox = kich thuoc khung that: bieu do lap day khung, chu khong bi gian
   $("chartTitle").textContent=titles[tab];
-  const data=UI.range==="all"?S.hist:S.hist.slice(-60);
+  const current=cache.run===historyRun();
+  const merged=mergeReadings(S.run===historyRun()?S.hist:[],current?cache.items:[],historyRun());
+  const data=UI.range==="all"?merged:merged.slice(-60);
+  $("historyChartStatus").textContent=(current&&cache.status?cache.status:"Đang chờ lịch sử lần chạy hiện tại")+" · "+data.length+" mẫu"+(current&&cache.truncated?" · Giới hạn 2.000 mẫu gần nhất":"");
   let tMax=50;
   data.forEach(d=>{if(d.temp!==null&&d.temp!==undefined&&d.temp>tMax-2)tMax=Math.ceil((d.temp+2)/10)*10;});
-  const TH=curThr();
+  const TH=((tab==="soil"||tab==="combo")&&UI.zone!=="all")?zoneThr(+UI.zone):curThr();   // chon 1 vung: ve nguong rieng cua vung do
   let series=[],th=[],leftMax=100;
   if(tab==="soil"||tab==="combo"){
     const zs=UI.zone==="all"?[0,1,2]:[+UI.zone];
@@ -62,7 +78,7 @@ export function renderChart(){
     const t0=data[0].t,t1=data[data.length-1].t,span=Math.max(0.001,t1-t0);
     x=t=>L+(W-L-R)*(t-t0)/span;
     for(let i=0;i<data.length;i++){            // to nen: ban dem, nang gat, bom chay
-      const xa=x(data[i].t),xb=i+1<data.length?x(data[i+1].t):xa+4,wd=Math.max(2,xb-xa).toFixed(1);
+      const xa=x(data[i].t),xb=i+1<data.length?x(Math.min(data[i+1].t,data[i].t+1)):xa+4,wd=Math.max(2,xb-xa).toFixed(1);
       const rc=(col,op)=>'<rect x="'+xa.toFixed(1)+'" y="'+T+'" width="'+wd+'" height="'+(H-T-B)+'" fill="'+col+'" opacity="'+op+'"/>';
       if(data[i].night){h+=rc("#475569",".16");anyNight=true;}
       if(data[i].harsh){h+=rc("#ea580c",".18");anyHarsh=true;}
@@ -72,8 +88,11 @@ export function renderChart(){
     for(let k=0;k<=4;k++){const tt=t0+span*k/4;h+='<text x="'+x(tt).toFixed(1)+'" y="'+(H-10)+'" font-size="11" text-anchor="'+(k===0?"start":(k===4?"end":"middle"))+'" fill="#8b97a8">'+tt.toFixed(0)+' s</text>';}
     series.forEach(s=>{
       const yy=v=>yf(v/s.den).toFixed(1);
-      const pa=[];data.forEach(d=>{const v=s.get(d);if(v!==null&&v!==undefined)pa.push([x(d.t),+yy(v)]);});
-      if(pa.length)h+='<path fill="none" stroke="'+s.col+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"'+(s.dash?' stroke-dasharray="'+s.dash+'"':'')+' d="'+smoothPath(pa)+'"/>';
+      for(const segment of splitSeries(data,s.get)){
+        const pa=segment.map(([t,v])=>[x(t),+yy(v)]);
+        if(pa.length===1)h+=marker(s.shape,pa[0][0],pa[0][1],s.col);
+        else h+='<path fill="none" stroke="'+s.col+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"'+(s.dash?' stroke-dasharray="'+s.dash+'"':'')+' d="'+smoothPath(pa)+'"/>';
+      }
       data.forEach((d,i)=>{const v=s.get(d);if(v===null||v===undefined)return;
         if(data.length<=30||i===data.length-1)h+=marker(s.shape,+x(d.t).toFixed(1),+yy(v),s.col);});
     });
@@ -92,7 +111,12 @@ export function renderChart(){
   $("chartLegend").innerHTML=lg;
 }
 export function initChartHover(){
+  setInterval(refreshReadings,5000);
   const svg=$("chart"),tip=$("tip"),wrap=$("chartWrap");
+  // Ve lai moi khi khung doi kich thuoc (hien trang, mo/dong menu, banner xuat hien, doi cua so). ResizeObserver chay sau khi layout xong nen luon co kich thuoc that.
+  let raf=0;
+  const redraw=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>renderChart());};
+  if(window.ResizeObserver)new ResizeObserver(redraw).observe(wrap);else window.addEventListener("resize",redraw);
   svg.addEventListener("mousemove",ev=>{
     if(!CC)return;
     const rect=svg.getBoundingClientRect(),xv=(ev.clientX-rect.left)/rect.width*CC.W;

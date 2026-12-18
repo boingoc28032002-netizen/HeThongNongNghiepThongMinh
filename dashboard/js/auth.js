@@ -44,3 +44,6 @@ export function rememberedUser(){ try{ return localStorage.getItem(REMEMBER_KEY)
 export function setRememberedUser(name){
   try{ if(name) localStorage.setItem(REMEMBER_KEY, name); else localStorage.removeItem(REMEMBER_KEY); }catch(e){}
 }
+
+// Dung chung cho cac API khac (vd: bang loai cay)
+export const apiCall = call;

@@ -6,28 +6,58 @@
 <title>Dashboard Tưới nước thông minh</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{if(localStorage.getItem("sidebarPinned")==="0")document.documentElement.classList.add("nav-collapsed")}catch(e){}</script>
 <link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/layout.css?v=3">
-<link rel="stylesheet" href="css/components.css?v=2">
-<link rel="stylesheet" href="css/charts.css?v=2">
-<link rel="stylesheet" href="css/responsive.css?v=2">
+<link rel="stylesheet" href="css/layout.css?v=9">
+<link rel="stylesheet" href="css/components.css?v=9">
+<link rel="stylesheet" href="css/charts.css?v=4">
+<link rel="stylesheet" href="css/devices.css?v=1">
+<link rel="stylesheet" href="css/responsive.css?v=8">
 </head>
 <body>
 
+<button type="button" class="nav-toggle" id="navToggle" aria-controls="appNav" aria-expanded="true" title="Thu gọn Sidebar" aria-label="Thu gọn Sidebar"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+
 <div class="app" id="top">
-  <aside class="nav">
+  <aside class="nav" id="appNav">
     <div class="nav-brand">
-      <span class="logo"><svg class="ic"><use href="#i-drop"/></svg></span>
-      <div><b>SMART IRRIGATION</b><small>IOT MONITORING</small></div>
-    </div>
+      <span class="logo">
+        <img src="assets/plt-logo.png"
+            alt="PLT Solutions"
+            class="company-logo">
+      </span>
+      <div>
+        <b>SMART IRRIGATION</b>
+        <small>IOT MONITORING</small>
+      </div>
+</div>
 
     <div class="nav-h">MENU CHÍNH</div>
     <nav class="nav-list" aria-label="Menu chính">
-      <a class="nav-i active" href="#overview" data-view="overview" aria-current="page"><svg class="ic"><use href="#i-grid"/></svg>Tổng quan</a>
-      <a class="nav-i" href="#zones" data-view="zones"><svg class="ic"><use href="#i-globe"/></svg>Giám sát khu vực</a>
-      <a class="nav-i" href="#charts" data-view="charts"><svg class="ic"><use href="#i-chart"/></svg>Biểu đồ dữ liệu</a>
-      <a class="nav-i" href="#log" data-view="log"><svg class="ic"><use href="#i-clip"/></svg>Nhật ký hoạt động</a>
-      <a class="nav-i" href="#config" data-view="config"><svg class="ic"><use href="#i-cog"/></svg>Cấu hình hệ thống</a>
+      <a class="nav-i active" href="#overview" data-view="overview" aria-current="page"><svg class="ic"><use href="#i-grid"/></svg><span class="nav-t">Tổng quan</span></a>
+      <div class="nav-g" data-group="zones">
+        <button type="button" class="nav-i nav-p" aria-expanded="false" aria-controls="sub-zones"><svg class="ic"><use href="#i-globe"/></svg><span class="nav-t">Giám sát khu vực</span><i class="nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-sub" id="sub-zones" hidden>
+          <a class="nav-s" href="#zones-overview" data-view="zones-overview">Tổng quan khu vực</a>
+          <a class="nav-s" href="#zones-detail" data-view="zones-detail">Giám sát từng vùng</a>
+          <a class="nav-s" href="#zones-devices" data-view="zones-devices">Thiết bị và cảm biến</a>
+        </div>
+      </div>
+      <div class="nav-g" data-group="charts">
+        <button type="button" class="nav-i nav-p" aria-expanded="false" aria-controls="sub-charts"><svg class="ic"><use href="#i-chart"/></svg><span class="nav-t">Phân tích dữ liệu</span><i class="nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-sub" id="sub-charts" hidden>
+          <a class="nav-s" href="#charts-sensors" data-view="charts-sensors">Biểu đồ cảm biến</a>
+          <a class="nav-s" href="#charts-stats" data-view="charts-stats">Thống kê vận hành</a>
+        </div>
+      </div>
+      <a class="nav-i" href="#log" data-view="log"><svg class="ic"><use href="#i-clip"/></svg><span class="nav-t">Nhật ký hoạt động</span></a>
+      <div class="nav-g" data-group="config">
+        <button type="button" class="nav-i nav-p" aria-expanded="false" aria-controls="sub-config"><svg class="ic"><use href="#i-cog"/></svg><span class="nav-t">Cấu hình hệ thống</span><i class="nav-chev" aria-hidden="true"></i></button>
+        <div class="nav-sub" id="sub-config" hidden>
+          <a class="nav-s" href="#config-irrigation" data-view="config-irrigation">Cấu hình tưới</a>
+          <a class="nav-s" href="#config-connection" data-view="config-connection">Cấu hình kết nối</a>
+        </div>
+      </div>
     </nav>
 
     <div class="nav-h nav-h2">HỆ THỐNG</div>
@@ -41,13 +71,15 @@
 
   <div class="content">
     <header class="top">
-      <div>
-        <h1 id="pageTitle">Tổng quan hệ thống</h1>
-        <div class="sub">Dữ liệu mới nhất: <b id="tRun">Chưa có lần chạy</b></div>
+      <div class="top-l">
+        <div>
+          <h1 id="pageTitle">Tổng quan hệ thống</h1>
+          <div class="sub">Dữ liệu mới nhất: <b id="tRun">Chưa có lần chạy</b></div>
+        </div>
       </div>
       <div class="top-r">
-        <span class="pill" id="pBroker"><span class="dot"></span><span id="tBroker">Đang nối broker</span></span>
-        <span class="pill" id="pDev"><span class="dot"></span><span id="tDev">Thiết bị: chưa rõ</span></span>
+        <span class="pill" id="pBroker" hidden><span class="dot"></span><span id="tBroker">Đang nối broker</span></span>
+        <span class="pill" id="pDev" hidden><span class="dot"></span><span id="tDev">Thiết bị: chưa rõ</span></span>
         <button class="iconbtn" id="btnReload" title="Tải lại trang" aria-label="Tải lại trang"><svg class="ic"><use href="#i-refresh"/></svg></button>
         <button class="iconbtn" id="btnFull" title="Toàn màn hình" aria-label="Toàn màn hình"><svg class="ic"><use href="#i-expand"/></svg></button>
       </div>
@@ -55,8 +87,26 @@
 
     <main class="main">
       <div class="banner" id="banner"></div>
+      <div id="ctlMsg" role="status" aria-live="polite"></div>
 
-      <section data-pages="overview" class="kpis" aria-label="Chỉ số chính">
+      <section data-pages="overview" class="ov-status" aria-label="Trạng thái kết nối">
+        <div class="card ovc live">
+          <span class="badge b-soil"><svg class="ic"><use href="#i-globe"/></svg></span>
+          <div class="ovc-t"><small>MQTT Broker</small><b id="ovBrokerV">-</b></div>
+          <i class="tri mid" id="ovBrokerTri"></i>
+        </div>
+        <div class="card ovc live">
+          <span class="badge b-light"><svg class="ic"><use href="#i-cog"/></svg></span>
+          <div class="ovc-t"><small>Thiết bị (Raspberry Pi)</small><b id="ovDevV">-</b></div>
+          <i class="tri mid" id="ovDevTri"></i>
+        </div>
+        <div class="card ovc live">
+          <span class="badge b-pump"><svg class="ic"><use href="#i-pump"/></svg></span>
+          <div class="ovc-t"><small>Máy bơm chính</small><b id="ovPumpV">-</b></div>
+          <i class="tri mid" id="ovPumpTri"></i>
+        </div>
+      </section>
+<section data-pages="overview" class="kpis" aria-label="Chỉ số chính">
         <div class="card kpi live">
           <div class="head"><span class="badge b-soil"><svg class="ic"><use href="#i-drop"/></svg></span><span class="tt">Độ ẩm đất trung bình</span></div>
           <div class="big"><span id="kSoil">-</span><em class="u">%</em><i class="tri mid" id="kSoilTri"></i></div>
@@ -82,73 +132,184 @@
           <div class="two"><div><small>Ngưỡng chặn tưới</small><b>20</b></div><div><small>Ngưỡng phục hồi</small><b>25</b></div></div>
         </div>
       </section>
+      <div data-pages="overview" class="ov-grid">
+        <section class="card live" aria-labelledby="hOvZones">
+          <h2 class="t" id="hOvZones">Tình trạng tưới 3 vùng</h2>
+          <div class="hint" id="ovZonesHint"></div>
+          <div class="ovz" id="ovz0"><span class="plant na" id="ovzIc0"><svg class="ic"><use href="#i-drop"/></svg></span><div class="ovz-t"><b>Vùng 1</b><small id="ovzPl0">-</small></div><div class="ovz-v"><b id="ovzV0">-</b><small>%</small></div><span class="chip" id="ovzC0">Chưa có dữ liệu</span></div>
+          <div class="ovz" id="ovz1"><span class="plant na" id="ovzIc1"><svg class="ic"><use href="#i-drop"/></svg></span><div class="ovz-t"><b>Vùng 2</b><small id="ovzPl1">-</small></div><div class="ovz-v"><b id="ovzV1">-</b><small>%</small></div><span class="chip" id="ovzC1">Chưa có dữ liệu</span></div>
+          <div class="ovz" id="ovz2"><span class="plant na" id="ovzIc2"><svg class="ic"><use href="#i-drop"/></svg></span><div class="ovz-t"><b>Vùng 3</b><small id="ovzPl2">-</small></div><div class="ovz-v"><b id="ovzV2">-</b><small>%</small></div><span class="chip" id="ovzC2">Chưa có dữ liệu</span></div>
+        </section>
+        <section class="card" aria-labelledby="hOvAl">
+          <h2 class="t" id="hOvAl">Cảnh báo quan trọng</h2>
+          <ul class="alist" id="ovAlerts" aria-live="polite"></ul>
+        </section>
+        <section class="card" aria-labelledby="hOvEv">
+          <h2 class="t" id="hOvEv">Hoạt động gần đây</h2>
+          <div class="evwrap ov-ev"><table><thead><tr><th title="Thời gian từ lúc bắt đầu lần chạy (phút:giây)">Thời điểm</th><th>Vùng</th><th>Sự kiện</th></tr></thead><tbody id="ovEvBody"></tbody></table></div>
+          <div class="hint"><a class="lnk" href="#log">Xem toàn bộ nhật ký</a></div>
+        </section>
+      </div>
 
-      <section class="card ctl" id="ctl" data-pages="zones config">
+      <section data-pages="zones-overview" id="sec-zov" aria-labelledby="hZov">
+        <div class="sec-h"><div><h2 class="sec" id="hZov">Tổng quan khu vực</h2><p class="sub2">Trạng thái nhanh của 3 vùng trồng. Điều khiển van ở mục Giám sát từng vùng.</p></div></div>
+        <div class="zones live">
+          <div class="card zone" id="zo0">
+            <div class="zh"><div class="zt"><span class="plant na" id="zoIc0"><svg class="ic"><use href="#i-drop"/></svg></span>Vùng 1</div><span class="chip" id="zoChip0">Chưa có dữ liệu</span></div>
+            <dl class="kv">
+              <div><dt>Loại cây</dt><dd id="zoPlant0">-</dd></div>
+              <div><dt>Độ ẩm đất hiện tại</dt><dd id="zoSoil0">-</dd></div>
+              <div><dt>Ngưỡng tưới</dt><dd id="zoThr0">-</dd></div>
+              <div><dt>Van tưới</dt><dd id="zoValve0">-</dd></div>
+              <div><dt>Máy bơm</dt><dd id="zoPump0">-</dd></div>
+            </dl>
+            <div class="znote" id="zoNote0"></div>
+          </div>
+          <div class="card zone" id="zo1">
+            <div class="zh"><div class="zt"><span class="plant na" id="zoIc1"><svg class="ic"><use href="#i-drop"/></svg></span>Vùng 2</div><span class="chip" id="zoChip1">Chưa có dữ liệu</span></div>
+            <dl class="kv">
+              <div><dt>Loại cây</dt><dd id="zoPlant1">-</dd></div>
+              <div><dt>Độ ẩm đất hiện tại</dt><dd id="zoSoil1">-</dd></div>
+              <div><dt>Ngưỡng tưới</dt><dd id="zoThr1">-</dd></div>
+              <div><dt>Van tưới</dt><dd id="zoValve1">-</dd></div>
+              <div><dt>Máy bơm</dt><dd id="zoPump1">-</dd></div>
+            </dl>
+            <div class="znote" id="zoNote1"></div>
+          </div>
+          <div class="card zone" id="zo2">
+            <div class="zh"><div class="zt"><span class="plant na" id="zoIc2"><svg class="ic"><use href="#i-drop"/></svg></span>Vùng 3</div><span class="chip" id="zoChip2">Chưa có dữ liệu</span></div>
+            <dl class="kv">
+              <div><dt>Loại cây</dt><dd id="zoPlant2">-</dd></div>
+              <div><dt>Độ ẩm đất hiện tại</dt><dd id="zoSoil2">-</dd></div>
+              <div><dt>Ngưỡng tưới</dt><dd id="zoThr2">-</dd></div>
+              <div><dt>Van tưới</dt><dd id="zoValve2">-</dd></div>
+              <div><dt>Máy bơm</dt><dd id="zoPump2">-</dd></div>
+            </dl>
+            <div class="znote" id="zoNote2"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card ctl" id="ctl" data-pages="zones-detail">
         <div class="ctl-row">
           <div><h2 class="t">Điều khiển hệ thống</h2><div class="hint" id="ctlNote">Đang chờ thiết bị.</div></div>
           <div class="seg" id="segMode" role="group" aria-label="Chế độ vận hành"><button data-m="auto" aria-pressed="false" disabled>Tự động</button><button data-m="manual" aria-pressed="false" disabled>Thủ công</button></div>
           <button class="btn danger" id="btnStop" disabled>DỪNG KHẨN CẤP</button>
         </div>
-        <div class="ctl-row">
-          <label>Bắt đầu tưới khi đất &lt; <input type="number" id="inStart" min="0" max="100" value="40"></label>
-          <label>Dừng khi đất ≥ <input type="number" id="inStop" min="0" max="100" value="60"></label>
-          <button class="btn" id="btnThr" disabled>Áp dụng ngưỡng</button>
-        </div>
-        <div id="ctlMsg" role="status" aria-live="polite"></div>
       </section>
 
-      <section data-pages="overview zones" id="sec-zones" aria-labelledby="hZones">
-        <div class="sec-h"><div><h2 class="sec" id="hZones">Giám sát khu vực tưới</h2><p class="sub2">Trạng thái cảm biến và thiết bị theo từng vùng</p></div></div>
+<section class="card manual off" id="manual" data-pages="zones-detail" aria-labelledby="hManual">
+        <div class="man-top">
+          <div>
+            <h2 class="t" id="hManual">Quy trình tưới thủ công</h2>
+            <div id="manNext" role="status" aria-live="polite">Đang chờ thiết bị.</div>
+          </div>
+          <button class="btn" id="btnGuide" aria-expanded="false" aria-controls="manGuide">Hướng dẫn sử dụng</button>
+        </div>
+        <div class="man-body">
+          <ol class="steps" id="manSteps" aria-label="Các bước tưới thủ công">
+            <li data-s="1"><b>1</b><span>Mở van<small>chọn vùng ở thẻ bên dưới</small></span></li>
+            <li data-s="2"><b>2</b><span>Bật bơm<small>nút bên phải</small></span></li>
+            <li data-s="3"><b>3</b><span>Tắt bơm<small>khi đủ nước</small></span></li>
+            <li data-s="4"><b>4</b><span>Đóng van<small>sau khi bơm đã tắt</small></span></li>
+          </ol>
+          <div class="pumpctl">
+            <span class="badge b-pump"><svg class="ic"><use href="#i-pump"/></svg></span>
+            <div class="pb-t"><b>Máy bơm chính</b><small id="pmState">Đang tắt</small></div>
+            <button class="btn go locked" id="btnPump" aria-disabled="true">Bật bơm</button>
+          </div>
+        </div>
+        <div class="guide" id="manGuide" hidden>
+          <div class="gcols">
+            <div><b>Thứ tự bắt buộc</b>
+              <ul>
+                <li><b>Để tưới:</b> mở van vùng cần tưới trước, rồi mới bật bơm.</li>
+                <li><b>Để dừng:</b> tắt bơm trước, rồi mới đóng van.</li>
+                <li>Có thể mở nhiều van; bơm chạy chung cho các van đang mở.</li>
+              </ul>
+            </div>
+            <div><b>Vì sao phải đúng thứ tự</b>
+              <ul>
+                <li>Bơm chạy khi van đóng: bơm chạy khô, áp suất tăng, dễ hỏng bơm hoặc vỡ ống.</li>
+                <li>Đóng van khi bơm còn chạy: nước không có đường thoát, gây va đập áp suất.</li>
+                <li>Thao tác sai sẽ bị chặn và có thông báo giải thích.</li>
+              </ul>
+            </div>
+            <div><b>Hệ thống tự bảo vệ</b>
+              <ul>
+                <li>Nước bể dưới 20%: tự tắt bơm, rồi đóng van.</li>
+                <li>Bơm chạy liên tục quá 5 phút: tự tắt bơm, đóng van, bơm nghỉ 1 phút.</li>
+                <li><b>DỪNG KHẨN CẤP</b> tắt bơm và mọi van ngay lập tức.</li>
+                <li>Mất kết nối quá 60 s: tự về chế độ Tự động.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+<section data-pages="zones-detail" id="sec-zones" aria-labelledby="hZones">
+        <div class="sec-h"><div><h2 class="sec" id="hZones">Giám sát từng vùng</h2><p class="sub2">Chi tiết, điều khiển van và loại cây của từng vùng tưới</p></div></div>
         <div class="zones live" id="zones"></div>
       </section>
+      <section data-pages="zones-devices" id="sec-dev" aria-labelledby="hDev">
+        <div class="sec-h"><div><h2 class="sec" id="hDev">Thiết bị và cảm biến</h2><p class="sub2">Giá trị, trạng thái và tình trạng kết nối của các thiết bị đang có trong hệ thống</p></div></div>
+        <div class="dv-page" id="devPage">
+          <div class="dv-grid">
+            <div class="dv-sensors" id="devSensors"></div>
+            <div class="dv-panel" aria-labelledby="dvActT">
+              <div class="dv-panel-h"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cog"/></svg><h3 id="dvActT">Máy bơm và van</h3></div>
+              <div class="dv-acts" id="devActs"></div>
+            </div>
+          </div>
+          <div class="dv-sum" id="devSummary" role="status" aria-live="polite"></div>
+        </div>
+      </section>
 
-
-      <section data-pages="overview charts" id="sec-analysis" aria-labelledby="hAnalysis">
+      <section data-pages="charts-sensors" id="sec-analysis" aria-labelledby="hAnalysis">
         <div class="sec-h">
-          <div><h2 class="sec" id="hAnalysis">Phân tích dữ liệu</h2><p class="sub2">Biến động thông số môi trường theo thời gian</p></div>
+          <div><h2 class="sec" id="hAnalysis">Biểu đồ cảm biến</h2><p class="sub2">Biến động thông số môi trường theo thời gian</p></div>
           <div class="sec-tools">
             <label class="filter" for="selZone">Vùng
               <select id="selZone"><option value="all">Tất cả</option><option value="0">Vùng 1</option><option value="1">Vùng 2</option><option value="2">Vùng 3</option></select></label>
             <label class="filter" for="selRange">Phạm vi
-              <select id="selRange"><option value="60">60 bản tin gần nhất</option><option value="all">Toàn bộ lần chạy</option></select></label>
+              <select id="selRange"><option value="60">60 bản tin gần nhất</option><option value="all">Lần chạy hiện tại (tối đa 2.000 mẫu)</option></select></label>
           </div>
         </div>
-
-        <div class="grid2">
-          <div class="card">
-            <div class="tabs" role="tablist" id="tabsChart">
-              <button class="tab" role="tab" data-v="soil" aria-selected="true">Độ ẩm đất</button>
-              <button class="tab" role="tab" data-v="water" aria-selected="false">Mực nước</button>
-              <button class="tab" role="tab" data-v="light" aria-selected="false">Ánh sáng</button>
-              <button class="tab" role="tab" data-v="temp" aria-selected="false">Nhiệt độ</button>
-              <button class="tab" role="tab" data-v="combo" aria-selected="false">Nhiệt độ và đất</button>
-            </div>
-            <h2 class="t" id="chartTitle">Biến động độ ẩm đất</h2>
-            <div class="chartwrap" id="chartWrap"><svg viewBox="0 0 640 270" id="chart" role="img" aria-label="Biểu đồ biến động"></svg><div class="tip" id="tip"></div></div>
-            <div class="legend" id="chartLegend"></div>
+        <div class="card chartcard">
+          <div class="tabs" role="tablist" id="tabsChart">
+            <button class="tab" role="tab" data-v="soil" aria-selected="true">Độ ẩm đất</button>
+            <button class="tab" role="tab" data-v="water" aria-selected="false">Mực nước</button>
+            <button class="tab" role="tab" data-v="light" aria-selected="false">Ánh sáng</button>
+            <button class="tab" role="tab" data-v="temp" aria-selected="false">Nhiệt độ</button>
+            <button class="tab" role="tab" data-v="combo" aria-selected="false">Nhiệt độ và đất</button>
           </div>
+          <h2 class="t" id="chartTitle">Biến động độ ẩm đất</h2>
+          <div class="chartwrap" id="chartWrap"><svg viewBox="0 0 640 270" id="chart" role="img" aria-label="Biểu đồ biến động"></svg><div class="tip" id="tip"></div></div>
+          <div class="legend" id="chartLegend"></div>
+          <div class="hint" id="historyChartStatus" role="status"></div>
+          <div class="hint">Ngưỡng hiển thị là ngưỡng hiện tại. Khoảng thiếu mẫu không được nội suy.</div>
+        </div>
+      </section>
 
+      <section data-pages="charts-stats" id="sec-stats" aria-labelledby="hStats">
+        <div class="sec-h"><div><h2 class="sec" id="hStats">Thống kê vận hành</h2><p class="sub2">Tính từ các bản tin thực tế trình duyệt đã nhận trong lần chạy hiện tại</p></div></div>
+        <div class="stats-grid">
           <div class="card dev">
-            <h2 class="t">Thiết bị &amp; hoạt động</h2>
-            <div class="hint">Trạng thái vận hành hiện tại</div>
+            <h2 class="t">Vận hành máy bơm</h2>
+            <div class="hint">Trạng thái hiện tại và số liệu tích lũy</div>
             <div class="pumpbox">
               <span class="badge b-pump"><svg class="ic"><use href="#i-pump"/></svg></span>
               <div class="pb-t"><b>Máy bơm chính</b><small id="kPumpL">Chưa có dữ liệu</small></div>
               <span class="onoff" id="kPump">-</span>
             </div>
             <div class="stats">
-              <div><small>Số lần tưới</small><b id="kCnt">0</b></div>
+              <div><small>Tổng số lần tưới</small><b id="kCnt">0</b></div>
               <div><small>Tổng thời gian bơm</small><b id="kDur">0 s</b></div>
               <div><small>Tỷ lệ bơm chạy</small><b id="kDuty">-</b></div>
-              <div><small>Lần mất kết nối</small><b id="kDrops">0</b></div>
+              <div><small>Lần thiết bị mất kết nối</small><b id="kDrops">0</b></div>
               <div class="wide"><small>Cảnh báo nước thấp</small><b id="kWlow">0</b></div>
             </div>
           </div>
-        </div>
-      </section>
-
-      <div class="grid2 even" data-pages="charts">
-        <section class="card">
+          <section class="card">
           <div class="tabs" role="tablist" id="tabsBar">
             <button class="tab" role="tab" data-v="count" aria-selected="true">Số lần</button>
             <button class="tab" role="tab" data-v="dur" aria-selected="false">Thời gian</button>
@@ -158,8 +319,7 @@
           <div id="bars"></div>
           <div class="hint" id="barHint"></div>
         </section>
-
-        <section class="card">
+          <section class="card">
           <div class="tabs" role="tablist" id="tabsDonut">
             <button class="tab" role="tab" data-v="zone" aria-selected="true">Theo vùng</button>
             <button class="tab" role="tab" data-v="state" aria-selected="false">Theo trạng thái</button>
@@ -167,26 +327,117 @@
           <h2 class="t" id="donutTitle">Tỉ trọng thời gian bơm theo vùng</h2>
           <div class="donutbox"><svg viewBox="0 0 160 160" width="190" height="190" id="donut" role="img" aria-label="Biểu đồ tỉ trọng"></svg><div class="dleg" id="dleg"></div></div>
         </section>
-      </div>
-
-      <section class="card" id="sec-log" data-pages="log">
-        <div class="tabs" role="tablist" id="tabsEv">
-          <button class="tab" role="tab" data-v="all" aria-selected="true">Tất cả</button>
-          <button class="tab" role="tab" data-v="cycle" aria-selected="false">Chu trình tưới</button>
-          <button class="tab" role="tab" data-v="env" aria-selected="false">Môi trường</button>
-          <button class="tab" role="tab" data-v="warn" aria-selected="false">Cảnh báo</button>
         </div>
-        <h2 class="t">Nhật ký sự kiện</h2>
-        <div class="evwrap"><table><thead><tr><th>Thời điểm</th><th>Vùng</th><th>Sự kiện</th></tr></thead><tbody id="evBody"></tbody></table></div>
       </section>
 
-      <footer data-pages="overview">
-        Thời gian t là giây mô phỏng của Proteus, không phải giờ thật. Số liệu thống kê được tính trong trình duyệt từ các bản tin nhận được. Bản tin gửi lúc mất kết nối không được gửi bù nên có thể thiếu.
-        Broker: <span id="wsUrl"></span> (đổi bằng <code>?ws=ws://địa-chỉ:9001</code>).
+      <section class="card" id="sec-log" data-pages="log">
+        <div class="log-h">
+          <div class="tabs" role="tablist" id="tabsEv">
+            <button class="tab" role="tab" data-v="all" aria-selected="true">Tất cả</button>
+            <button class="tab" role="tab" data-v="cycle" aria-selected="false">Chu trình tưới</button>
+            <button class="tab" role="tab" data-v="env" aria-selected="false">Môi trường</button>
+            <button class="tab" role="tab" data-v="warn" aria-selected="false">Cảnh báo</button>
+            <button class="tab" role="tab" data-v="control" aria-selected="false">Điều khiển</button>
+          </div>
+          <div class="sec-tools">
+            <label class="filter" for="evZone">Vùng tưới
+              <select id="evZone"><option value="all">Tất cả</option><option value="0">Vùng 1</option><option value="1">Vùng 2</option><option value="2">Vùng 3</option></select></label>
+            <label class="filter" for="evLimit">Hiển thị
+              <select id="evLimit"><option value="30">30 sự kiện gần nhất</option><option value="60" selected>60 sự kiện gần nhất</option><option value="150">150 sự kiện gần nhất</option><option value="300">Toàn bộ (tối đa 300)</option></select></label>
+          </div>
+        </div>
+                <div class="hint" id="historyLogStatus" role="status"></div>
+                <div class="evwrap"><table><thead><tr><th title="Thời gian từ lúc bắt đầu lần chạy (phút:giây)">Thời điểm</th><th>Vùng</th><th>Sự kiện</th></tr></thead><tbody id="evBody"></tbody></table></div>
+      </section>
+
+      <section class="card ctl" id="thr" data-pages="config-irrigation">
+        <div class="ctl-row">
+          <div><h2 class="t">Ngưỡng tưới chung</h2><div class="hint">Chế độ hiện tại: <b id="cfgMode">-</b> · <a class="lnk" href="#zones-detail">đổi chế độ Tự động / Thủ công ở Giám sát từng vùng</a></div></div>
+        </div>
+        <div class="ctl-row">
+          <span class="hint thr-t">Ngưỡng chung, dùng cho vùng chưa chọn loại cây:</span>
+          <label>Bắt đầu tưới khi đất &lt; <input type="number" id="inStart" min="0" max="100" value="40"></label>
+          <label>Dừng khi đất ≥ <input type="number" id="inStop" min="0" max="100" value="60"></label>
+          <button class="btn" id="btnThr" disabled>Áp dụng ngưỡng</button>
+        </div>
+        <div class="hint cfg-note">Thời gian tưới tối đa của mỗi lần tưới được đặt theo từng loại cây trong bảng bên dưới (tối đa <b id="cfgMaxRun">-</b> phút, giới hạn an toàn do máy chủ quy định).</div>
+      </section>
+
+<section class="card plants" id="plants" data-pages="config-irrigation" aria-labelledby="hPlants">
+        <div class="pl-top">
+          <div>
+            <h2 class="t" id="hPlants">Bảng loại cây</h2>
+            <div class="hint">Mỗi loại cây có ngưỡng độ ẩm và thời gian tưới riêng. Chọn loại cây cho từng vùng ở trang <b>Giám sát khu vực → Giám sát từng vùng</b>; thiết bị sẽ tưới đúng theo bảng này.</div>
+          </div>
+          <div class="pl-act">
+            <span class="tag warn" id="plantDirty" hidden>Chưa lưu</span>
+            <button class="btn" id="btnPlantAdd" type="button">+ Thêm loại cây</button>
+            <button class="btn" id="btnPlantReset" type="button" disabled>Bỏ thay đổi</button>
+            <button class="btn on" id="btnPlantSave" type="button" disabled>Lưu bảng</button>
+          </div>
+        </div>
+        <div class="plwrap">
+          <table class="pltbl">
+            <thead><tr><th>Loại cây</th><th>Bắt đầu tưới (%)</th><th>Dừng khi đất (%)</th><th>Thời gian tưới (phút)</th><th>Đang dùng ở</th><th></th></tr></thead>
+            <tbody id="plantBody"><tr><td colspan="6" class="hint">Đang tải bảng…</td></tr></tbody>
+          </table>
+        </div>
+        <div id="plantMsg" role="status" aria-live="polite"></div>
+        <ul class="pl-note">
+          <li><b>Bắt đầu tưới:</b> đất khô dưới mức này thì vùng bắt đầu tưới. <b>Dừng khi đất:</b> đạt hoặc vượt mức này thì dừng. Ở giữa hai mức, vùng giữ nguyên trạng thái.</li>
+          <li><b>Thời gian tưới:</b> thời gian tối đa của một lần tưới (chế độ Tự động). Vùng dừng khi đạt ngưỡng dừng hoặc hết thời gian, điều kiện nào đến trước; sau đó nghỉ rồi mới tưới lại. Tối đa 5 phút là giới hạn an toàn của máy bơm.</li>
+          <li>Ngưỡng của vùng vẫn được dời ±5 khi trời nóng hoặc mát (tính năng sẵn có); thẻ vùng ghi rõ ngưỡng đang hiệu lực.</li>
+        </ul>
+      </section>
+      <section data-pages="config-connection" id="sec-conn" aria-labelledby="hConn">
+        <div class="sec-h"><div><h2 class="sec" id="hConn">Cấu hình kết nối</h2><p class="sub2">Thông tin kết nối hiện có của dashboard (chỉ xem)</p></div></div>
+        <div class="grid2 even">
+          <div class="card">
+            <h2 class="t">MQTT Broker</h2>
+            <dl class="kv">
+              <div><dt>Trạng thái kết nối</dt><dd id="cfgBroker">-</dd></div>
+              <div><dt>Địa chỉ WebSocket Broker</dt><dd><code id="wsUrl"></code></dd></div>
+              <div><dt>Giao thức</dt><dd>MQTT 3.1.1 qua WebSocket</dd></div>
+              <div><dt>Topic đăng ký</dt><dd><code id="cfgSub">-</code></dd></div>
+              <div><dt>Topic gửi lệnh</dt><dd><code id="cfgCmd">-</code></dd></div>
+              <div><dt>Giữ kết nối</dt><dd>Gửi ping mỗi 20 giây, tự nối lại sau 3 giây khi mất kết nối</dd></div>
+            </dl>
+            <div class="hint cfg-note">Đổi địa chỉ broker bằng tham số <code>?ws=ws://địa-chỉ:9001</code> trên đường dẫn trang.</div>
+          </div>
+          <div class="card">
+            <h2 class="t">Thiết bị và dữ liệu</h2>
+            <dl class="kv">
+              <div><dt>Trạng thái thiết bị</dt><dd id="cfgDev">-</dd></div>
+              <div><dt>Lần chạy hiện tại</dt><dd id="cfgRun">-</dd></div>
+              <div><dt>Bản tin đã nhận</dt><dd id="cfgMsgs">0</dd></div>
+              <div><dt>Nguồn bảng loại cây</dt><dd id="cfgPlantSrc">-</dd></div>
+            </dl>
+            <div class="hint cfg-note">Thời gian <b>t</b> là giây mô phỏng của Proteus, không phải giờ thật.</div>
+          </div>
+        </div>
+      </section>
+
+      <section data-pages="config-connection" class="card" aria-label="Đồng bộ dữ liệu" style="padding:16px;margin-top:12px;margin-bottom:12px">
+        <h3>Đồng bộ dữ liệu</h3>
+        <div class="ov-status">
+          <div class="ovc"><div class="ovc-t"><small>HTTP Server</small><b id="syncHttp">Đang kiểm tra</b></div></div>
+          <div class="ovc"><div class="ovc-t"><small>Sync Worker</small><b id="syncWorker">Chưa rõ</b></div></div>
+          <div class="ovc"><div class="ovc-t"><small>Đã lưu trên Server</small><b id="syncTotal">—</b></div></div>
+          <div class="ovc"><div class="ovc-t"><small>Chờ ACK (ước tính)</small><b id="syncPending">—</b></div></div>
+        </div>
+        <div class="hint" id="syncLast">Lần nhận dữ liệu cuối: —</div>
+        <div class="hint" id="syncDetail" role="status">Chờ thông tin đồng bộ.</div>
+      </section>
+
+      <footer data-pages="log">Nhật ký lần chạy hiện tại kết hợp MQTT và lịch sử máy chủ. Sự kiện dùng phút:giây mô phỏng; nhật ký điều khiển dùng thời gian thực.</footer>
+      <footer data-pages="charts-sensors charts-stats">
+        Thời gian t là giây mô phỏng của Proteus, không phải giờ thật. Số liệu thống kê được tính trong trình duyệt từ các bản tin nhận được. Biểu đồ cảm biến và nhật ký có bổ sung lịch sử từ máy chủ; thống kê vận hành vẫn có thể thiếu bản tin khi mất kết nối.
       </footer>
     </main>
   </div>
 </div>
+
+<div class="toast warn" id="toast" role="alert" hidden><div><b id="toastT"></b><span id="toastM"></span></div><button id="toastX" aria-label="Đóng thông báo">×</button></div>
 
 <script type="module" src="js/main.js"></script>
 </body>

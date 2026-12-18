@@ -1,7 +1,7 @@
 /* Responsive: phai nap SAU cac file con lai de ghi de dung thu tu */
 @media(max-width:1200px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.zones{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){
-  .app{grid-template-columns:1fr}
+  .app{grid-template-columns:minmax(0,1fr)}
   .nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px}
   .nav-brand{padding:0}.nav-h,.sys{display:none}
   .nav-list{display:flex;gap:4px;overflow-x:auto;order:3;width:100%}
@@ -10,3 +10,135 @@
   .content{padding:20px 16px 28px}
 }
 @media(max-width:640px){.kpis,.zones{grid-template-columns:1fr}.top h1{font-size:22px}.main{gap:24px}}
+/* Man hinh hep: thanh ben thanh thanh ngang, menu con duoc tra phang thanh cac muc rieng */
+@media(max-width:900px){
+  .nav-g{display:contents}
+  .nav-p{display:none}
+  .nav-sub{display:contents!important}
+  .nav-s{white-space:nowrap;padding:9px 12px;margin:0;color:#c5d2e2}
+  .nav-s::before{display:none}
+}
+
+/* ================= Giai doan 3b: moi trang lap day chieu cao man hinh, cac o chia deu ================= */
+@media(min-width:901px){
+  .top{margin-bottom:8px}
+  .main{gap:14px}
+  /* bo cac tieu de trung voi tieu de trang */
+  #sec-zov>.sec-h,#sec-zones>.sec-h,#sec-dev>.sec-h,#sec-stats>.sec-h,#sec-conn>.sec-h{display:none}
+  #sec-analysis>.sec-h>div:first-child{display:none}
+  #sec-analysis>.sec-h{justify-content:flex-end;margin-bottom:8px}
+  #sec-log>h2.t{display:none}
+
+  /* cac khoi cua trang dang xem gian ra lap day, chia deu */
+  #sec-zov,#sec-zones,#sec-dev,#sec-stats,#sec-analysis,#sec-log,#sec-conn{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  #sec-zov[hidden],#sec-zones[hidden],#sec-dev[hidden],#sec-stats[hidden],#sec-analysis[hidden],#sec-log[hidden],#sec-conn[hidden]{display:none!important}
+  #sec-zov .zones,#sec-zones .zones{flex:1 1 auto;min-height:0;align-items:stretch}
+  #sec-dev>.card{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  #sec-dev .devwrap{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+  .devtbl td{padding:clamp(5px,1.1vh,12px) 10px}
+  #sec-stats .stats-grid{flex:1 1 auto;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+  .stats-grid>.card,.stats-grid>section{display:flex;flex-direction:column;min-height:0}
+  .stats-grid .stats{flex:1 1 auto;align-content:space-around}
+  .stats-grid #bars{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-around}
+  .stats-grid .hbar{margin:0}
+  .donutbox{flex:1 1 auto;flex-direction:column;justify-content:space-around;gap:6px}
+  .donutbox svg{width:clamp(120px,24vh,200px);height:clamp(120px,24vh,200px)}
+  .dleg{min-width:0;width:100%;gap:6px}
+  #sec-analysis .chartcard{flex:1 1 auto;min-height:0;max-width:none;display:flex;flex-direction:column}
+  #sec-analysis .chartwrap{flex:1 1 auto;min-height:0}
+  #sec-analysis .chartwrap svg{position:absolute;inset:0;width:100%;height:100%;max-height:none}
+  #sec-log .evwrap{flex:1 1 auto;min-height:0;max-height:none}
+  #sec-log{padding:14px 16px}
+  #sec-conn .grid2{flex:1 1 auto;align-items:stretch}
+  #plants{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  #plants .plwrap{flex:1 1 auto;min-height:110px;overflow:auto;max-height:none}
+
+  /* Tong quan */
+  .ov-status{flex:.55 1 auto}.kpis{flex:1.2 1 auto}.ov-grid{flex:2 1 auto;align-items:stretch;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr)}
+  .ov-status,.kpis,.ov-grid{gap:14px;min-height:0}
+  .ovc{align-items:center}
+  .kpi{display:flex;flex-direction:column;justify-content:space-between}
+  .kpi .big{font-size:clamp(24px,4.4vh,38px)}
+  .ov-grid>.card{display:flex;flex-direction:column;min-height:0}
+  .ov-grid .ovz{flex:1 1 0}
+  .ov-grid .ov-ev{flex:1 1 0;min-height:0}
+  .ov-grid .ov-ev table{height:100%;table-layout:fixed}
+  .ov-ev th:nth-child(1){width:25%}.ov-ev th:nth-child(2){width:19%}
+  .ov-ev td,.ov-ev th{white-space:nowrap}
+  .ov-ev td:last-child{overflow:hidden;text-overflow:ellipsis}
+  .ov-grid .alist{flex:1 1 auto}
+
+  /* Tong quan khu vuc, Giam sat tung vung */
+  #sec-zov .zone,#sec-zones .zone{display:flex;flex-direction:column}
+  #sec-zov .zone .kv{flex:1 1 auto;display:flex;flex-direction:column;margin:0}
+  #sec-zov .zone .kv>div{flex:1 1 0;align-items:center;font-size:clamp(13px,2.1vh,16px)}
+  #sec-zov .zone .znote{margin-top:6px}
+  #sec-zones .zone .zrow{margin:auto 0;padding-bottom:16px}
+  #sec-zones .zone .znote{margin-top:auto}
+  #sec-zones .zone .zstats{margin-top:0}
+}
+
+/* Man hinh thap (laptop phong to 125-150%): thu nho khoang cach de van vua 1 trang */
+@media(min-width:901px) and (max-height:760px){
+  .content{padding:12px 24px 10px}
+  .top{margin-bottom:6px}
+  .top h1{font-size:21px;margin-bottom:2px}
+  .top .sub{font-size:10.5px}
+  .pill{padding:7px 12px;font-size:12.5px}
+  .iconbtn{width:34px;height:34px}
+  .main,.ov-status,.kpis,.ov-grid,#zones,#sec-zov .zones{gap:10px}
+  .card{padding:12px 14px}
+  .ovc{padding:8px 14px}.ovc .badge{width:34px;height:34px}.ovc-t b{font-size:15px}
+  .kpi{padding:10px 14px 8px}
+  .kpi .head{margin-bottom:4px}.kpi .head .badge{width:32px;height:32px}
+  .kpi .two{margin-top:6px;padding-top:6px}
+  .ov-grid h2.t{font-size:14.5px;margin-bottom:2px}
+  .ov-grid>.card>.hint{margin-bottom:2px;font-size:11.5px}
+  .ovz{padding:3px 0;gap:10px}.ovz .plant{width:28px;height:28px}.ovz-v{font-size:17px}
+  .al{padding:6px 10px;font-size:12.5px}
+  .ov-ev td,.ov-ev th{padding:3px 8px}
+  .manual{padding:10px 14px}
+  .man-body{margin-top:8px;gap:12px}
+  .steps li{padding:6px 10px;gap:8px;font-size:12.5px}
+  .manual .steps li small{display:none}
+  .steps li b{width:22px;height:22px;font-size:12px}
+  .pumpctl{padding:6px 12px}.pumpctl .badge{width:32px;height:32px}
+  .ctl-row .btn,.seg button{padding-top:6px;padding-bottom:6px}
+  .zone{padding:10px 14px 8px}
+  .zone .zh{margin-bottom:6px}.zone .plant{width:28px;height:28px}
+  .zplant{margin:0 0 2px}.zplant select{padding:5px 26px 5px 8px}
+  .zsync{margin-bottom:4px;font-size:11px}
+  .zlab{margin-bottom:0;font-size:12.5px}
+  .zval{font-size:26px}
+  .zone .znote{margin-bottom:6px;font-size:12px}
+  .zsw{margin:0 0 8px;padding:7px 12px}
+  .zstats{padding-top:8px}
+  .stats-grid .card{padding:12px 14px}
+  .pumpbox{padding:8px 12px;margin-bottom:6px}
+  .stats b{font-size:15px}
+  .stats-grid .tabs,.chartcard .tabs{margin-bottom:6px}
+  .chartcard h2.t{margin-bottom:4px}
+  footer{font-size:10.5px;line-height:1.4}
+}
+
+/* ================= Giai doan 3c: bo keo gian qua muc, bo ghi chu dai o Cau hinh tuoi ================= */
+@media(min-width:901px){
+  /* Tong quan khu vuc: dong co chieu cao vua phai, the khong keo het man hinh */
+  #sec-zov .zones{align-items:start}
+  #sec-zov .zone .kv{flex:0 0 auto}
+  #sec-zov .zone .kv>div{flex:0 0 auto;padding:clamp(9px,1.7vh,16px) 0;font-size:clamp(13px,1.9vh,15px)}
+  #sec-zov .zone .znote{margin-top:4px}
+
+  /* Thong ke van hanh: o so lieu dang the, khoang cach vua phai */
+  .stats-grid .stats{flex:0 0 auto;align-content:start;grid-template-columns:1fr 1fr;gap:12px}
+  .stats-grid .stats>div{background:#f6f8fc;border-radius:12px;padding:clamp(8px,1.6vh,14px) 14px}
+  .stats-grid .stats b{font-size:clamp(16px,2.6vh,22px)}
+  .stats-grid #bars{flex:0 0 auto;justify-content:flex-start;gap:clamp(14px,3vh,26px);padding-top:10px}
+  .stats-grid #barHint{margin-top:auto;padding-top:12px}
+  .donutbox{flex:0 0 auto;justify-content:flex-start;gap:14px;padding-top:6px}
+  .donutbox svg{width:clamp(120px,22vh,180px);height:clamp(120px,22vh,180px)}
+
+  /* Cau hinh tuoi: bo cac dong giai thich dai (van giu phan tu trong HTML de JS khong loi) */
+  #thr .cfg-note,#plants .pl-top .hint,#plants .pl-note{display:none}
+  #thr{flex:0 0 auto}
+}

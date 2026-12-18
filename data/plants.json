@@ -1,0 +1,37 @@
+{
+ "plants": [
+  {
+   "id": "bap",
+   "name": "Bắp",
+   "start": 35,
+   "stop": 50,
+   "min": 5
+  },
+  {
+   "id": "pmwltjac4x5m",
+   "name": "Thanh long",
+   "start": 55,
+   "stop": 65,
+   "min": 3
+  },
+  {
+   "id": "pmwltjuh8muu",
+   "name": "Nhãn",
+   "start": 40,
+   "stop": 55,
+   "min": 2
+  },
+  {
+   "id": "pmwt1m6pb20i",
+   "name": "Cam",
+   "start": 30,
+   "stop": 50,
+   "min": 4
+  }
+ ],
+ "zones": [
+  "pmwt1m6pb20i",
+  "bap",
+  "pmwltjac4x5m"
+ ]
+}
