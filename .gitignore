@@ -21,3 +21,34 @@ Backup*/
 .DS_Store
 Thumbs.db
 irrigation*_log.txt
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node.js
+node_modules/
+
+# SQLite runtime databases
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+
+# Proteus backups
+simulation/Project Backups/
+
+# Runtime logs
+*.log
+*.tmp
+*.bak
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
