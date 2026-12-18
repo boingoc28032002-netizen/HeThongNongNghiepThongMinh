@@ -8,7 +8,14 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 TABLES = ('readings', 'events', 'controls')
-DEFAULT_DB = r'E:\SU PHAM KY THUAT\TLCN\Protus\irrigation_data\irrigation.db'
+from pathlib import Path
+
+DEFAULT_DB = str(
+    Path(__file__).resolve().parents[2]
+    / "Protus"
+    / "irrigation_data"
+    / "irrigation.db"
+)
 
 
 def cycle(source, state, url, token, device, recovery_run=None):
